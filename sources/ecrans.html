@@ -389,6 +389,11 @@
             <input type="text" id="r-cot" inputmode="decimal" autocomplete="off"></div>
           <div class="champ"><label class="eyebrow" for="r-imp">Impôt sur le revenu (%)</label>
             <input type="text" id="r-imp" inputmode="decimal" autocomplete="off"></div>
+          <div class="champ"><label class="eyebrow" for="r-base">Cotisations appliquées sur</label>
+            <select id="r-base">
+              <option value="abattu">le montant après abattement</option>
+              <option value="brut">le chiffre d’affaires brut</option>
+            </select></div>
           <div class="champ"><label class="eyebrow" for="r-abv">Abattement vente (%)</label>
             <input type="text" id="r-abv" inputmode="decimal" autocomplete="off"></div>
           <div class="champ"><label class="eyebrow" for="r-cfe">CFE annuelle (€)</label>
@@ -553,20 +558,24 @@
     </section>
 
     <!-- ========================================================== stock -->
+    <!-- Lot e : l'inventaire en cartes (S4), À recommander en haut (S2),
+         Compter le stock (S3). Les identifiants d'avant restent. -->
     <section class="vue" id="vue-stock2" role="tabpanel">
-      <div class="carte">
-        <div class="carte-titre"><h2>Inventaire</h2>
-          <div class="btn-rang" style="margin:0">
-            <button class="btn btn-min" id="art-importer">Importer</button>
-          </div></div>
-        <div id="stock-resume"></div>
-      </div>
-      <div class="carte">
-        <div class="carte-titre"><h2>État du stock</h2>
-          <button class="lien-regl" data-versregl="stock">Réglages ▸ Produits</button></div>
+      <div id="stock-resume"></div>
+      <div id="stock-plein">
+        <div id="stock-alertes"></div>
+        <p class="eyebrow st-titre">Produits</p>
         <div id="stock-table"></div>
       </div>
-      <div id="stock-alertes"></div>
+      <div class="btn-rang st-actions">
+        <button class="btn primaire" id="st-compter">Compter le stock</button>
+        <button class="btn" id="art-importer">Importer</button>
+        <button class="lien-regl" data-versregl="stock">Réglages ▸ Produits</button>
+      </div>
+      <div id="stock-argent"></div>
+      <p class="st-aide" id="stock-aide"><b>Réservé</b> : ce que demandent les chantiers signés ou en cours ;
+        il sort du stock à « Travaux terminés ». <b>Disponible</b> = en stock − réservé.
+        <b>Coût réel</b> : moyenne pondérée des commandes reçues, livraison répartie.</p>
     </section>
 
     <section class="vue" id="vue-revient" role="tabpanel">
@@ -576,6 +585,7 @@
         <p class="muted" style="font-size:12.5px;margin:0 0 11px">
           Ce qu'un produit coûte vraiment, ce que l'État prendra, ce qu'il vous reste.
         </p>
+        <div id="rev-essais"></div>
         <div class="chips" id="rev-nav">
           <button class="chip" data-rev="simul" aria-pressed="true">Simulateur</button>
           <button class="chip" data-rev="couts" aria-pressed="false">Coûts</button>
@@ -589,8 +599,7 @@
 
     <section class="vue" id="vue-commandes" role="tabpanel">
       <div class="carte">
-        <div class="carte-titre"><h2>Entrées et sorties</h2>
-          <button class="btn primaire btn-min" id="cmd-nouvelle">Enregistrer</button></div>
+        <div class="carte-titre"><h2>Entrées et sorties</h2></div>
         <div class="chips" id="mvt-nav">
           <button class="chip" data-mvt="achats" aria-pressed="true">Entrées</button>
           <button class="chip" data-mvt="sorties" aria-pressed="false">Sorties</button>
@@ -599,6 +608,12 @@
         <p class="muted" style="font-size:12.5px;margin:11px 0 0" id="mvt-aide"></p>
       </div>
       <div class="carte"><div id="liste-commandes"></div></div>
+      <!-- Lot e : le bouton dit ce qu'il ouvre (+ Commande, Sortie à la main,
+           Noter une perte) ; Pertes y ajoute Compter le stock. -->
+      <div class="btn-rang st-actions">
+        <button class="btn primaire" id="cmd-nouvelle">+ Commande</button>
+        <button class="btn" id="cmd-compter" hidden>Compter le stock</button>
+      </div>
     </section>
 
     <!-- ========================================================= argent -->

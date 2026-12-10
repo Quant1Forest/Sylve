@@ -399,9 +399,18 @@ function indexerStock() {
     if (etat === 'mort') return;
     (s.lignes || []).forEach(function (l) {
       var a = article(l.article); if (!a || ST.nb(l.qte) <= 0) return;
+      /* Un surplus trouvé en comptant (lot e, S3) vit avec les pertes, daté,
+         mais il entre : au coût moyen du jour, figé sur la ligne, sans
+         commande ni dépense. */
+      if (s.ecart === 'surplus') {
+        a.mouvements.push({ date: s.date, sens: 'entree', qte: ST.nb(l.qte), prix: ST.nb(l.prix),
+          fraisUnit: 0, srt: s.id, recup: true, motif: s.motif || null, attendu: false });
+        return;
+      }
       a.mouvements.push({ date: s.date, sens: 'sortie', qte: ST.nb(l.qte), prix: ST.nb(l.prix),
         srt: s.id, vente: s.num || null, client: s.client || null, chantier: s.chantier || null,
-        perte: !!s.perte, debours: !!s.debours, motif: s.motif || null, etat: etat });
+        perte: !!s.perte, debours: !!s.debours, motif: s.motif || null, etat: etat,
+        ecart: s.ecart || null });
     });
   });
 }
@@ -430,23 +439,82 @@ function ouDortLArgent(articles) {
   l.forEach(function (x) { x.part = Math.round(x.valeur / tot * 100); });
   return '<div class="carte2" style="margin-top:11px;padding:11px">' +
     '<p class="eyebrow" style="margin:0 0 9px">Où dort votre argent</p>' +
-    barres(l, '#5B3A1E') +
+    barres(l, 'var(--brun-marque)') +
     '<p class="muted" style="font-size:12px;margin:2px 0 0">La valeur est la seule échelle ' +
     'commune : mille bambous et mille gaines ne se comparent pas au nombre.</p></div>';
 }
 
+/* L'échelle d'un produit (lot e) : un répulsif se compte au millilitre et se
+   lit au litre — « 30 L » dit trois bidons, « 30 000 » ne dit rien. Elle se
+   décide sur tous les chiffres de sa carte à la fois. */
+function echelleProduit(a) {
+  return ST.echelleArt(a.unite, [ST.quantite(a), ST.quantiteAchetee(a), ST.quantiteSortie(a),
+    ST.quantiteReservee(a), ST.stockFutur(a), ST.stockPrevu(a), ST.quantiteAttendue(a)]);
+}
+function qteLue(ech, v) { var x = ST.arr(ST.nb(v) / ech.div, 2); return E.fmt(x, x % 1 ? 2 : 0); }
+
+/* En stock · dont réservé · disponible (S4). La même fonction sert la carte
+   de l'inventaire et la fiche du produit : un seul calcul, un seul chiffre. */
+function htmlTroisStock(a) {
+  var ech = echelleProduit(a), r = ST.quantiteReservee(a), d = ST.stockFutur(a);
+  return '<span class="st-trois">' +
+    '<span data-st="stock"><b class="num">' + qteLue(ech, ST.quantite(a)) + '</b><small>en stock</small></span>' +
+    '<span data-st="reserve"><b class="num">' + (r ? qteLue(ech, r) : '—') + '</b><small>dont réservé</small></span>' +
+    '<span data-st="dispo"' + (d < 0 ? ' class="neg"' : '') + '><b class="num">' + qteLue(ech, Math.abs(d)) +
+    '</b><small>' + (d < 0 ? 'il en manque' : 'disponible') + '</small></span></span>';
+}
+/* L'ancien « À prévoir » : seulement s'il y a des devis en attente. */
+function htmlSiDevisSignes(a) {
+  if (!ST.quantitePrevue(a)) return '';
+  var ech = echelleProduit(a), reste = ST.stockPrevu(a);
+  return '<span class="st-prev" data-st="prevu">Si les devis en attente sont signés : ' +
+    (reste < 0 ? 'il en manquera ' + qteLue(ech, -reste) : 'il en restera ' + qteLue(ech, reste)) +
+    ' ' + esc(ech.court) + '</span>';
+}
+function carteProduit(a) {
+  var ech = echelleProduit(a), att = ST.quantiteAttendue(a), rec = ST.quantiteRecuperee(a);
+  var plants = ST.stockEnPlants(a);
+  var plus = [
+    'acheté <b class="num" data-st="achete">' + qteLue(ech, ST.quantiteAchetee(a)) + '</b>',
+    'sorti <b class="num" data-st="sorti">' + qteLue(ech, ST.quantiteSortie(a)) + '</b>',
+    'coût réel <b class="num" data-st="cout">' + E.fmt(ST.pmp(a), 4) + '</b>\u00A0€/' + esc(ST.courtUniteArt(a.unite)),
+    'valeur <b class="num" data-st="valeur">' + E.fmt(ST.valeurStock(a), 2) + '</b>\u00A0€'];
+  if (rec) plus.push('<b class="num">+' + qteLue(ech, rec) + '</b> retrouvés au comptage');
+  if (att) plus.push('<b class="num" data-st="attendus">+' + qteLue(ech, att) + '</b> attendus');
+  if (plants != null) plus.push('≈ <b class="num">' + E.fmt(plants, 0) + '</b> plants couverts');
+  return '<button type="button" class="st-art" data-artfiche="' + a.id + '">' +
+    '<span class="st-art-t"><i class="pt st-' + ST.etatCarte(a) + '"></i><b>' + esc(a.nom || 'Produit') + '</b>' +
+    '<small>' + esc(ech.court) + '</small></span>' +
+    htmlTroisStock(a) + htmlSiDevisSignes(a) +
+    '<span class="st-plus">' + plus.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</span>' +
+    '</button>';
+}
+/* La raison d'un produit à recommander (S2), dans l'unité de sa carte. */
+function raisonARecommander(x) {
+  var a = x.article, ech = echelleProduit(a), u = ' ' + ech.court, q = ST.quantite(a);
+  var att = ST.quantiteAttendue(a);
+  return (x.raison === 'manque'
+    ? 'il en manque ' + qteLue(ech, x.manque) + u + ' pour les chantiers signés · ' + qteLue(ech, q) + u + ' en stock'
+    : x.raison === 'rupture' ? 'rupture'
+      : qteLue(ech, q) + u + ' en stock, seuil à ' + qteLue(ech, ST.nb(a.seuil))) +
+    (att ? ' · ' + qteLue(ech, att) + u + ' attendus' : '') +
+    (a.fournisseur ? ' · ' + esc(nomFournisseur(a.fournisseur)) : '');
+}
+
 function renderStockFournitures() {
   var z = $('#stock-resume'); if (!z) return;
-  var t = $('#stock-table');
-  if (!A.articles.length) {
+  var vide = !A.articles.length;
+  ['#stock-plein', '#stock-argent', '#stock-aide', '#st-compter'].forEach(function (s) {
+    if ($(s)) $(s).hidden = vide;
+  });
+  if (vide) {
     z.innerHTML = '<div class="vide"><p>Aucun produit au catalogue. Décrivez d’abord ce que ' +
       'vous achetez — gaines, tuteurs, répulsif — puis enregistrez vos commandes : ' +
       'l’inventaire se remplira tout seul.</p>' +
       '<div class="btn-rang" style="justify-content:center">' +
       '<button class="btn primaire" id="stock-imp-vide">Importer un fichier</button>' +
       '<button class="btn" data-versregl="stock">Ouvrir le catalogue</button></div></div>';
-    if (t) t.innerHTML = '';
-    if ($('#stock-alertes')) $('#stock-alertes').innerHTML = '';
+    ['#stock-table', '#stock-alertes', '#stock-argent'].forEach(function (s) { if ($(s)) $(s).innerHTML = ''; });
     return;
   }
   var val = ST.valeurTotale(A.articles);
@@ -455,111 +523,61 @@ function renderStockFournitures() {
   var ruptures = A.articles.filter(function (a) { return ST.etatStock(a) === 'rupture'; });
   var attendu = A.articles.reduce(function (s, a) { return s + ST.quantiteAttendue(a); }, 0);
 
-  z.innerHTML = '<div class="kpi">' +
+  z.innerHTML = '<div class="kpi st-kpi">' +
     '<div class="carte2"><b class="num">' + eur(val) + '</b><small>valeur du stock</small></div>' +
     '<div class="carte2"><b class="num">' + A.articles.length + '</b><small>produit' +
       (A.articles.length > 1 ? 's' : '') + '</small></div>' +
-    (attendu ? '<div class="carte2"><b class="num">' + E.fmt(attendu, 0) +
-      '</b><small>en commande</small></div>' : '') +
-    (ruptures.length ? '<div class="carte2" style="border-color:#B4231F"><b class="num">' +
+    '<div class="carte2"><b class="num">' + E.fmt(attendu, 0) + '</b><small>en commande</small></div>' +
+    '<div class="carte2' + (rec.length ? ' st-k-tiede' : '') + '"><b class="num">' + rec.length +
+      '</b><small>à recommander</small></div>' +
+    /* « En rupture » n'est pas dans la maquette, mais il existait : il reste,
+       quand il y a lieu (lot e). */
+    (ruptures.length ? '<div class="carte2 st-k-alerte"><b class="num">' +
       ruptures.length + '</b><small>en rupture</small></div>' : '') +
-    (rec.length ? '<div class="carte2" style="border-color:#B98A00"><b class="num">' + rec.length +
-      '</b><small>à recommander</small></div>' : '') +
-    '</div>' + ouDortLArgent(A.articles);
+    '</div>';
+
+  /* À recommander en haut, avant les cartes (S2). */
+  $('#stock-alertes').innerHTML = rec.length
+    ? '<div class="carte st-reco"><div class="carte-titre"><h2>À recommander</h2>' +
+      '<span class="st-compte">' + rec.length + '</span></div>' + rec.map(function (x) {
+        var a = x.article;
+        return '<button class="alerte" data-artfiche="' + a.id + '" data-reco="' + x.raison + '">' +
+          '<i class="ic ' + (x.raison === 'seuil' ? 'st-faible' : 'st-rupture') + '"></i>' +
+          '<span><b>' + esc(a.nom || '') + '</b><small>' + raisonARecommander(x) + '</small></span></button>';
+      }).join('') + '</div>'
+    : '';
 
   var l = A.articles.slice().sort(function (a, b) {
     return (a.nom || '').localeCompare(b.nom || '', 'fr');
   });
-  var engage = l.some(function (a) { return ST.stockFutur(a) !== ST.quantite(a); });
-  var prevu = l.some(function (a) { return ST.stockPrevu(a) !== ST.stockFutur(a); });
-  var tot = { achat: 0, vendu: 0, stock: 0, valeur: 0 };
   /* Les quantités ne se cumulent que si tout le catalogue parle la même
-     unité — sinon on additionnerait des millilitres et des pièces. */
+     unité — sinon on additionnerait des millilitres et des pièces. Seule la
+     valeur, en euros, se cumule toujours. */
   var unites = {};
   l.forEach(function (a) { unites[a.unite || 'unite'] = 1; });
   var uniteUnique = Object.keys(unites).length === 1;
-
-  t.innerHTML = '<div class="tab-boite"><table><thead><tr>' +
-    '<th style="text-align:left">Produit</th>' +
-    /* Ce qu'il reste d'abord : c'est la seule colonne qu'on vient vraiment
-       lire, et elle était au bout d'un défilement horizontal. */
-    '<th class="num">En stock</th>' +
-    '<th class="num">Acheté</th><th class="num">Sorti</th>' +
-    (engage ? '<th class="num">Futur</th>' : '') +
-    (prevu ? '<th class="num">À prévoir</th>' : '') +
-    '<th class="num">Coût unit. réel</th><th class="num">Valeur</th>' +
-    '</tr></thead><tbody>' +
-    l.map(function (a) {
-      var q = ST.quantite(a), e = ST.etatStock(a);
-      /* Un répulfif se compte au millilitre et se lit au litre : « 30 L »
-         dit trois bidons, « 30 000 » ne dit rien. */
-      var ech = ST.echelleArt(a.unite,
-        [q, ST.quantiteAchetee(a), ST.quantiteSortie(a), ST.stockFutur(a), ST.stockPrevu(a)]);
-      var ech1 = function (v) { var x = ST.arr(ST.nb(v) / ech.div, 2); return E.fmt(x, x % 1 ? 2 : 0); };
-      var u = ech.court;
-      var coul = e === 'rupture' ? '#B4231F' : e === 'faible' ? '#B98A00' : '#2E7D46';
-      var att = ST.quantiteAttendue(a);
-      tot.achat += ST.quantiteAchetee(a); tot.vendu += ST.quantiteSortie(a);
-      tot.stock += q; tot.valeur += ST.valeurStock(a);
-      return '<tr data-artfiche="' + a.id + '" style="cursor:pointer">' +
-        '<td style="text-align:left"><i class="pt" style="background:' + coul + '"></i>' +
-        esc(a.nom || 'Produit') +
-        '<small class="muted"> ' + esc(u) + (att ? ' · +' + ech1(att) + ' attendus' : '') + '</small></td>' +
-        '<td class="num"><b>' + ech1(q) + '</b></td>' +
-        '<td class="num">' + ech1(ST.quantiteAchetee(a)) + '</td>' +
-        '<td class="num">' + ech1(ST.quantiteSortie(a)) + '</td>' +
-        (engage ? '<td class="num muted">' + ech1(ST.stockFutur(a)) + '</td>' : '') +
-        (prevu ? '<td class="num muted">' + ech1(ST.stockPrevu(a)) + '</td>' : '') +
-        '<td class="num">' + E.fmt(ST.pmp(a), 4) + '</td>' +
-        '<td class="num">' + E.fmt(ST.valeurStock(a), 2) + '</td></tr>';
-    }).join('') +
-    /* On n'additionne pas des litres avec des unités. Tant que le catalogue
-       mêle les unités, les colonnes de quantité n'ont pas de total : un
-       « acheté » qui cumule du répulsif au millilitre et des tuteurs à la pièce ne
-       veut rien dire. Seule la valeur, en euros, se cumule toujours. */
-    '<tr class="tot"><td style="text-align:left">Total</td>' +
-    (uniteUnique
-      ? '<td class="num">' + E.fmt(tot.stock, 0) + '</td>' +
-        '<td class="num">' + E.fmt(tot.achat, 0) + '</td>' +
-        '<td class="num">' + E.fmt(tot.vendu, 0) + '</td>'
-      : '<td class="num muted" colspan="3" style="text-align:center;font-style:italic">' +
-        'unités différentes</td>') +
-    (engage ? '<td></td>' : '') + (prevu ? '<td></td>' : '') +
-    '<td></td><td class="num">' + E.fmt(tot.valeur, 2) + '</td></tr>' +
-    '</tbody></table></div>' +
-    '<p class="muted" style="font-size:11.5px;margin:9px 0 0">' +
-    'Coût unitaire réel : moyenne pondérée de toutes les commandes reçues, livraison répartie.' +
-    (engage ? ' « Futur » retire ce qui est déjà engagé sur un chantier accepté ou en cours.' : '') +
-    (prevu ? ' « À prévoir » retire en plus les chantiers seulement envisagés.' : '') +
-    '</p>';
-
-  $('#stock-alertes').innerHTML = rec.length
-    ? '<div class="carte"><h2>À recommander</h2>' + rec.map(function (x) {
-        var a = x.article, q = ST.quantite(a);
-        return '<button class="alerte" data-artfiche="' + a.id + '">' +
-          '<i class="ic" style="background:' + (q <= 0 ? '#B4231F' : '#B98A00') + '"></i>' +
-          '<span><b>' + esc(a.nom || '') + '</b><small>' +
-          (x.raison === 'manque'
-            ? 'il en manque ' + E.fmt(x.manque, x.manque % 1 ? 2 : 0) + ' ' + ST.courtUniteArt(a.unite) +
-              ' pour les chantiers signés'
-            : q <= 0 ? 'rupture' : E.fmt(q, 0) + ' ' + ST.courtUniteArt(a.unite) +
-              ' — seuil à ' + E.fmt(ST.nb(a.seuil), 0)) +
-          (a.fournisseur ? ' · ' + esc(nomFournisseur(a.fournisseur)) : '') +
-          '</small></span></button>';
-      }).join('') + '</div>'
-    : '';
+  var somme = function (f) { return l.reduce(function (s, a) { return s + f(a); }, 0); };
+  $('#stock-table').innerHTML = '<div class="st-cartes">' + l.map(carteProduit).join('') + '</div>' +
+    '<div class="st-total" id="st-total"><div><span>Valeur du stock</span>' +
+    '<b class="num" data-st="valeurtotale">' + E.fmt(val, 2) + '\u00A0€</b></div>' +
+    '<small data-st="quantites">' + (uniteUnique
+      ? 'Au total : ' + E.fmt(somme(ST.quantite), 0) + ' en stock · ' + E.fmt(somme(ST.quantiteAchetee), 0) +
+        ' achetés · ' + E.fmt(somme(ST.quantiteSortie), 0) + ' sortis'
+      : 'Unités différentes : les quantités ne s’additionnent pas.') + '</small></div>';
+  if ($('#stock-argent')) $('#stock-argent').innerHTML = ouDortLArgent(A.articles);
 }
 
 /* ------------------------------------------------------- fiche d'un produit */
 function ouvrirFicheArticle(id) {
   var a = article(id); if (!a) return;
-  var u = ST.courtUniteArt(a.unite), q = ST.quantite(a);
+  var u = ST.courtUniteArt(a.unite);
   var mv = ST.mouvements(a).slice().sort(function (x, y) { return (y.date || 0) - (x.date || 0); });
   var ca = ST.caVendu(a), coutV = ST.arr(ST.quantiteVendue(a) * ST.pmp(a), 2);
 
   modale(a.nom || 'Produit',
-    '<div class="kpi" style="margin-top:0">' +
-    '<div class="carte2"><b class="num">' + E.fmt(q, q % 1 ? 2 : 0) + '</b><small>' + esc(u) + ' en stock</small></div>' +
+    /* En tête, les trois chiffres de sa carte (lot e) : même fonction. */
+    '<div class="st-fiche-trois">' + htmlTroisStock(a) + htmlSiDevisSignes(a) + '</div>' +
+    '<div class="kpi">' +
     '<div class="carte2"><b class="num">' + E.fmt(ST.pmp(a), 4) + '</b><small>coût unitaire réel</small></div>' +
     '<div class="carte2"><b class="num">' + eur(ST.valeurStock(a)) + '</b><small>valeur</small></div>' +
     (ST.stockEnPlants(a) != null ? '<div class="carte2"><b class="num">' +
@@ -569,7 +587,7 @@ function ouvrirFicheArticle(id) {
       '<span>' + E.fmt(ST.quantiteVendue(a), 0) + ' ' + esc(u) + ' vendus</span><b class="num">' + eur(ca) + '</b></div>' +
       '<div style="display:flex;justify-content:space-between;font-size:13.5px;margin-top:3px">' +
       '<span class="muted">marge brute</span><b class="num">' + eur(ST.arr(ca - coutV, 2)) +
-      (ca > 0 ? ' · ' + E.fmt((ca - coutV) / ca * 100, 1) + ' %' : '') + '</b></div></div>' : '') +
+      (ca > 0 ? ' · ' + E.fmt((ca - coutV) / ca * 100, 1) + ' %' : '') + '</b></div></div>' : '') +
     (ST.quantiteDebours(a) ? '<p class="muted" style="font-size:12.5px;margin:0 0 9px">' +
       E.fmt(ST.quantiteDebours(a), 0) + ' ' + esc(u) + ' refacturés en débours pour ' +
       eur(ST.caDebours(a)) + ', hors chiffre d’affaires.</p>' : '') +
@@ -578,9 +596,9 @@ function ouvrirFicheArticle(id) {
     '<p class="eyebrow" style="margin:14px 0 6px">Mouvements</p>' +
     (mv.length ? '<div style="max-height:44vh;overflow:auto">' + mv.map(function (m) {
       var ch = m.chantier ? chantier(m.chantier) : null;
-      var coul = m.sens === 'entree' ? (m.attendu ? '#8A9382' : '#2E7D46')
-        : m.perte ? '#B4231F' : m.etat === 'sorti' ? '#8A5A2B' : '#B98A00';
-      return '<div class="liste-item"><span class="pastille" style="background:' + coul + '"></span>' +
+      var coul = m.sens === 'entree' ? (m.attendu ? 'st-attendu' : 'st-ok')
+        : m.perte ? 'st-rupture' : m.etat === 'sorti' ? 'st-sorti' : 'st-faible';
+      return '<div class="liste-item"><span class="pastille ' + coul + '"></span>' +
         '<div class="li-c"><b>' + (m.sens === 'entree' ? '+' : '−') + E.fmt(ST.nb(m.qte), 0) + ' ' + esc(u) +
         (m.sens === 'entree' ? ' à ' + E.fmt(ST.coutReel(m), 4) + ' €'
           : ST.nb(m.prix) ? ' à ' + E.fmt(ST.nb(m.prix), 4) + ' €' : '') + '</b>' +
@@ -590,17 +608,22 @@ function ouvrirFicheArticle(id) {
         (m.client ? ' · ' + esc(m.client) : '') +
         (ch ? ' · ' + esc(C.nomChantier(ch)) : '') +
         (m.attendu ? ' · attendu' : '') +
-        (m.etat === 'engage' ? ' · engagé' : m.etat === 'prevu' ? ' · prévu' : '') +
+        (m.etat === 'engage' ? ' · réservé' : m.etat === 'prevu' ? ' · prévu' : '') +
+        (m.recup ? ' · récupération, sans dépense' + (m.motif ? ' (' + esc(m.motif) + ')' : '') : '') +
         (m.perte ? ' · perte' + (m.motif ? ' (' + esc(m.motif) + ')' : '') : '') +
         '</small></div></div>';
     }).join('') + '</div>' : '<div class="vide"><p>Aucun mouvement.</p></div>') +
     '<div class="btn-rang" style="margin-top:12px">' +
     '<button class="btn primaire" id="fa-cmd">Commande</button>' +
     '<button class="btn" id="fa-sortie">Sortie</button>' +
+    '<button class="btn" id="fa-compter">Compter</button>' +
+    '<button class="btn" id="fa-perte">Noter une perte</button>' +
     '<button class="btn btn-min" id="fa-mod">Modifier le produit</button></div>');
 
   $('#fa-cmd').addEventListener('click', function () { fermerModale(); ouvrirCommande(null, id); });
   $('#fa-sortie').addEventListener('click', function () { fermerModale(); ouvrirSortieStock(null, false, id); });
+  $('#fa-compter').addEventListener('click', function () { fermerModale(); ouvrirCompter(id); });
+  $('#fa-perte').addEventListener('click', function () { fermerModale(); ouvrirSortieStock(null, true, id); });
   $('#fa-mod').addEventListener('click', function () { fermerModale(); ouvrirArticle(id); });
 }
 
@@ -615,10 +638,14 @@ function nouveauMouvement() {
 var AIDE_MVT = {
   achats: 'Une commande par ligne, avec ses articles et ses frais de livraison. ' +
     'Tant qu’elle n’est pas marquée reçue, elle n’entre pas dans le stock.',
-  sorties: 'Ce qui quitte le stock : refacturé à un client, ou consommé sur un chantier. ' +
-    'Rattachée à un chantier, la sortie suit son statut.',
-  pertes: 'Casse, vol, produit périmé : la quantité quitte le stock sans chiffre d’affaires.'
+  sorties: 'Ce que réservent les chantiers signés est encore dans le stock : il en sort à ' +
+    '« Travaux terminés ». Rattachée à un chantier, la sortie suit son statut.',
+  pertes: 'Casse, vol, produit périmé, écart de comptage : la quantité quitte le stock sans ' +
+    'chiffre d’affaires. Un écart se date du jour où vous comptez ; l’historique n’est jamais réécrit.'
 };
+/* Les mots du bouton suivent la sous-pastille (lot e) : « Enregistrer »
+   ne disait pas ce qu'il allait ouvrir. */
+var BOUTON_MVT = { achats: '+ Commande', sorties: 'Sortie à la main', pertes: 'Noter une perte' };
 function renderCommandes() {
   var z = $('#liste-commandes'); if (!z) return;
   var onglet = A.mvt || 'achats';
@@ -626,11 +653,9 @@ function renderCommandes() {
     b.setAttribute('aria-pressed', String(b.dataset.mvt === onglet));
   });
   if ($('#mvt-aide')) $('#mvt-aide').textContent = AIDE_MVT[onglet];
-  if ($('#cmd-nouvelle')) {
-    $('#cmd-nouvelle').textContent = onglet === 'achats' ? '+ Commande'
-      : onglet === 'sorties' ? '+ Sortie' : '+ Perte';
-  }
-  z.innerHTML = onglet === 'achats' ? listeAchats() : listeSorties(onglet === 'pertes');
+  if ($('#cmd-nouvelle')) $('#cmd-nouvelle').textContent = BOUTON_MVT[onglet];
+  if ($('#cmd-compter')) $('#cmd-compter').hidden = onglet !== 'pertes' || !A.articles.length;
+  z.innerHTML = onglet === 'achats' ? listeAchats() : onglet === 'pertes' ? listePertes() : listeSorties();
 }
 
 function listeAchats() {
@@ -653,12 +678,11 @@ function listeAchats() {
     var march = (c.lignes || []).reduce(function (s, x) { return s + ST.nb(x.qte) * ST.nb(x.prix); }, 0);
     var recu = ST.achatRecu(c.statut), mort = ST.achatMort(c.statut);
     return '<div class="liste-item' + (mort ? ' epuise' : '') + '">' +
-      '<span class="pastille" style="background:' +
-      (mort ? '#8A9382' : recu ? '#2E7D46' : '#B98A00') +
-      ';align-self:flex-start;margin-top:3px"></span>' +
+      '<span class="pastille ' + (mort ? 'st-attendu' : recu ? 'st-ok' : 'st-faible') + '"' +
+      ' style="align-self:flex-start;margin-top:3px"></span>' +
       '<div class="li-c"><b>' + esc(c.num || 'Sans numéro') + ' — ' +
       eur(ST.arr(march + ST.nb(c.livraison), 2)) +
-      (recu ? '' : ' <i class="etiq" style="background:#B98A00">' +
+      (recu ? '' : ' <i class="etiq st-faible">' +
         esc(ST.nomStatutAchat(c.statut).toLowerCase()) + '</i>') + '</b>' +
       '<small>' + dateCourte(c.dateLiv || c.dateCmd) +
       ' · ' + esc(ST.nomStatutAchat(c.statut)) +
@@ -675,53 +699,219 @@ function listeAchats() {
   }).join('');
 }
 
-function listeSorties(pertes) {
-  /* Du plus récent au plus ancien ; à date égale, le numéro de facture
-     tranche, ce qui remet les pièces d'une même journée dans leur ordre. */
-  var l = (A.sorties || []).filter(function (s) { return !!s.perte === !!pertes; })
+/* Du plus récent au plus ancien ; à date égale, le numéro de facture
+   tranche, ce qui remet les pièces d'une même journée dans leur ordre. */
+function sortiesTriees(pertes) {
+  return (A.sorties || []).filter(function (s) { return !!s.perte === !!pertes; })
     .sort(function (a, b) {
       return (b.date || 0) - (a.date || 0) ||
         String(b.num || '').localeCompare(String(a.num || ''), 'fr', { numeric: true });
     });
+}
+function etatSortie(s) {
+  var ch = s.chantier ? chantier(s.chantier) : null;
+  var st = s.statut;
+  if (ch) st = ST.VENTE_DE_CHANTIER[ch.statut] || st;
+  return { ch: ch, st: st, etat: s.perte ? 'sorti' : ST.etatVente(st) };
+}
+
+/* Sorties (lot e) : les réservées d'abord, celles qu'on vient lire avant
+   de charger le camion ; puis ce que les devis en attente réserveraient,
+   les sorties faites, les annulées. Chaque ligne garde ce qu'elle portait. */
+var GROUPES_SORTIES = [
+  { etat: 'engage', titre: 'Réservé' },
+  { etat: 'prevu', titre: 'Si les devis en attente sont signés' },
+  { etat: 'sorti', titre: 'Sorti' },
+  { etat: 'mort', titre: 'Annulé' }
+];
+function listeSorties() {
+  var l = sortiesTriees(false);
   if (!l.length) {
-    return '<div class="vide"><p>' + (pertes
-      ? 'Aucune perte enregistrée.'
-      : 'Aucune sortie. Enregistrez ce qui part sur un chantier ou ce que vous refacturez.') +
-      '</p><button class="btn primaire" id="cmd-vide">' +
-      (pertes ? 'Enregistrer une perte' : 'Nouvelle sortie') + '</button></div>';
+    return '<div class="vide"><p>Aucune sortie. Enregistrez ce qui part sur un chantier ou ce que vous refacturez.' +
+      '</p><button class="btn primaire" id="cmd-vide">Nouvelle sortie</button></div>';
+  }
+  return GROUPES_SORTIES.map(function (g) {
+    var d = l.filter(function (s) { return etatSortie(s).etat === g.etat; });
+    if (!d.length) return '';
+    return '<p class="eyebrow st-groupe" data-sgroupe="' + g.etat + '">' + g.titre + ' · ' + d.length + '</p>' +
+      d.map(ligneSortie).join('');
+  }).join('');
+}
+function ligneSortie(s) {
+  var e = etatSortie(s), ch = e.ch, etat = e.etat;
+  var ca = (s.lignes || []).reduce(function (t, x) { return t + ST.nb(x.qte) * ST.nb(x.prix); }, 0);
+  var cout = (s.lignes || []).reduce(function (t, x) {
+    var a = article(x.article); return t + ST.nb(x.qte) * (a ? ST.pmp(a) : 0);
+  }, 0);
+  var coul = s.debours ? 'st-debours' : etat === 'sorti' ? 'st-ok'
+    : etat === 'engage' ? 'st-faible' : 'st-attendu';
+  var titre = s.num || (ch ? C.nomChantier(ch) : s.client || 'Sortie');
+  var sous = [];
+  if (etat === 'engage') sous.push('réservé depuis la signature, sortira à « Travaux terminés »');
+  else if (etat === 'sorti') sous.push('sorti le ' + dateCourte(s.date) + ' · ' + (s.auto ? 'automatique' : 'à la main'));
+  else sous.push(dateCourte(s.date) + ' · ' + esc(ST.nomStatutVente(e.st)));
+  if (s.client) sous.push(esc(s.client));
+  if (ch) sous.push(esc(C.nomChantier(ch)));
+  if (!s.debours && ca) sous.push('marge ' + eur(ST.arr(ca - cout, 2)));
+  return '<div class="liste-item' + (etat === 'mort' ? ' epuise' : '') + '" data-sortie="' + s.id + '" data-setat="' + etat + '">' +
+    '<span class="pastille ' + coul + '" style="align-self:flex-start;margin-top:3px"></span>' +
+    '<div class="li-c"><b>' + esc(titre) + ' — ' + eur(ST.arr(ca, 2)) +
+    (etat === 'engage' ? ' <i class="etiq st-faible">réservé</i>' : '') +
+    (s.debours ? ' <i class="etiq st-debours">débours</i>' : '') +
+    (s.auto ? ' <i class="etiq st-attendu">suit la facture</i>' : '') + '</b>' +
+    '<small>' + sous.join(' · ') + '<br>' +
+    (s.lignes || []).map(function (x) {
+      var a = article(x.article);
+      return esc(a ? a.nom : '?') + ' ' + E.fmt(ST.nb(x.qte), 0) + ' × ' + E.fmt(ST.nb(x.prix), 4) + ' €';
+    }).join(' · ') + '</small></div>' +
+    '<button class="btn-min" data-srtmod="' + s.id + '">Modifier</button></div>';
+}
+
+/* Pertes (lot e) : les pertes et les écarts de comptage, datés, du plus
+   récent au plus ancien. Un surplus ne se rouvre pas dans la fenêtre d'une
+   perte — il en ressortirait perte : il se retire, et part à la corbeille. */
+function listePertes() {
+  var l = sortiesTriees(true);
+  if (!l.length) {
+    return '<div class="vide"><p>Aucune perte enregistrée.</p>' +
+      '<button class="btn primaire" id="cmd-vide">Enregistrer une perte</button></div>';
   }
   return l.map(function (s) {
-    var ch = s.chantier ? chantier(s.chantier) : null;
-    var st = s.statut;
-    if (ch) st = ST.VENTE_DE_CHANTIER[ch.statut] || st;
-    var etat = s.perte ? 'sorti' : ST.etatVente(st);
-    var ca = (s.lignes || []).reduce(function (t, x) { return t + ST.nb(x.qte) * ST.nb(x.prix); }, 0);
-    var cout = (s.lignes || []).reduce(function (t, x) {
-      var a = article(x.article); return t + ST.nb(x.qte) * (a ? ST.pmp(a) : 0);
+    var plus = s.ecart === 'surplus', signe = plus ? '+' : '−';
+    var val = (s.lignes || []).reduce(function (t, x) {
+      var a = article(x.article);
+      return t + ST.nb(x.qte) * (plus ? ST.nb(x.prix) : (a ? ST.pmp(a) : 0));
     }, 0);
-    var coul = s.perte ? '#B4231F' : s.debours ? '#5C6BA8' : etat === 'sorti' ? '#2E7D46'
-      : etat === 'engage' ? '#B98A00' : etat === 'mort' ? '#8A9382' : '#7A8471';
-    var titre = s.perte ? 'Perte' : (s.num || (ch ? C.nomChantier(ch) : s.client || 'Sortie'));
-    var sous = [dateCourte(s.date)];
-    if (!s.perte && s.client) sous.push(esc(s.client));
-    if (ch) sous.push(esc(C.nomChantier(ch)));
-    if (s.perte) { if (s.motif) sous.push(esc(s.motif)); }
-    else sous.push(esc(ST.nomStatutVente(st)));
-    if (!s.perte && !s.debours && ca) sous.push('marge ' + eur(ST.arr(ca - cout, 2)));
-    return '<div class="liste-item' + (etat === 'mort' ? ' epuise' : '') + '">' +
-      '<span class="pastille" style="background:' + coul + ';align-self:flex-start;margin-top:3px"></span>' +
-      '<div class="li-c"><b>' + esc(titre) +
-      (s.perte ? '' : ' — ' + eur(ST.arr(ca, 2))) +
-      (s.debours ? ' <i class="etiq" style="background:#5C6BA8">débours</i>' : '') +
-      (s.auto ? ' <i class="etiq" style="background:#7A8471">suit la facture</i>' : '') + '</b>' +
-      '<small>' + sous.join(' · ') + '<br>' +
+    return '<div class="liste-item" data-perte="' + s.id + '"' + (s.ecart ? ' data-ecart="' + s.ecart + '"' : '') + '>' +
+      '<span class="pastille ' + (plus ? 'st-ok' : 'st-rupture') + '" style="align-self:flex-start;margin-top:3px"></span>' +
+      '<div class="li-c"><b>' + (s.ecart ? 'Écart d’inventaire' : 'Perte') +
+      ' <span class="num">' + signe + ' ' + eur(ST.arr(val, 2)) + '</span></b>' +
+      '<small>' + [dateCourte(s.date)].concat(s.motif ? [esc(s.motif)] : []).join(' · ') + '<br>' +
       (s.lignes || []).map(function (x) {
         var a = article(x.article);
-        return esc(a ? a.nom : '?') + ' ' + E.fmt(ST.nb(x.qte), 0) +
-          (s.perte ? '' : ' × ' + E.fmt(ST.nb(x.prix), 4) + ' €');
-      }).join(' · ') + '</small></div>' +
-      '<button class="btn-min" data-srtmod="' + s.id + '">Modifier</button></div>';
+        return esc(a ? a.nom : '?') + ' ' + signe + E.fmt(ST.nb(x.qte), ST.nb(x.qte) % 1 ? 2 : 0) +
+          ' ' + esc(a ? ST.courtUniteArt(a.unite) : '');
+      }).join(' · ') + (plus ? ' · récupération au coût moyen, sans dépense' : '') + '</small></div>' +
+      (plus ? '<button class="btn-min" data-srtsup="' + s.id + '">Retirer</button>'
+        : '<button class="btn-min" data-srtmod="' + s.id + '">Modifier</button>') + '</div>';
   }).join('');
+}
+/* Retirer un surplus de comptage : comme toute sortie supprimée, il reste
+   récupérable dans la corbeille. */
+function retirerSurplus(id) {
+  var s = sortie(id); if (!s) return;
+  if (!confirm('Retirer cet écart ? Le stock sera recalculé sans lui.\n\nIl restera récupérable ' +
+    B.JOURS_POUBELLE + ' jours dans ' + B.CHEMIN_CORBEILLE + '.')) return;
+  A.sorties = A.sorties.filter(function (x) { return x.id !== id; });
+  jeterObjet('sortie', s, 'Écart d’inventaire', (s.lignes || []).length + ' ligne' +
+    ((s.lignes || []).length > 1 ? 's' : ''))
+    .then(sauverSorties).then(function () { majStock(); toast('Écart mis à la corbeille.'); });
+}
+
+/* ================================================== COMPTER LE STOCK (S3)
+   Une seule feuille, tous les produits : on tape ce qu'on a sous les yeux,
+   une case vide ne dit rien. L'écart s'affiche sous la ligne, en direct,
+   sans refaire la feuille. À l'enregistrement, un manque devient une perte
+   datée du jour, un surplus une récupération au coût moyen, sans dépense ;
+   ce qui a été enregistré avant ne bouge pas. */
+var comptes = {};
+function produitsACompter() {
+  return A.articles.slice().sort(function (a, b) {
+    return (a.nom || '').localeCompare(b.nom || '', 'fr');
+  });
+}
+/* On compte dans l'unité qu'on lit : un répulsif en litres se compte en
+   litres ; la conversion se fait ici, à la frontière. */
+function ecartCompte(a) {
+  var ech = ST.echelleArt(a.unite, [ST.quantite(a)]);
+  var v = comptes[a.id];
+  if (v == null || String(v).trim() === '') return null;
+  return ST.ecartComptage(a, ST.nb(v) * ech.div);
+}
+function ouvrirCompter(vise) {
+  if (!A.articles.length) { toast('Aucun produit à compter.'); return; }
+  comptes = {};
+  var jour = dateCourte(Date.now());
+  modale('Compter le stock',
+    '<p class="mj-aide st-cpt-aide">Comptez ce qui est là : le réservé y est encore tant que le chantier ' +
+    'n’est pas terminé. Laissez vide ce que vous n’avez pas compté.</p>' +
+    '<div class="mj-zone st-cpt">' + produitsACompter().map(function (a) {
+      var ech = ST.echelleArt(a.unite, [ST.quantite(a)]);
+      return '<div class="st-cpt-l' + (a.id === vise ? ' vise' : '') + '" data-cptl="' + a.id + '">' +
+        '<label class="st-cpt-n" for="cpt-' + a.id + '"><b>' + esc(a.nom || 'Produit') + '</b>' +
+        '<small>Sylve en attend ' + qteLue(ech, ST.quantite(a)) + ' ' + esc(ech.court) + '</small></label>' +
+        '<span class="st-cpt-c"><input type="text" id="cpt-' + a.id + '" data-cpt="' + a.id + '" inputmode="decimal" ' +
+        'autocomplete="off" placeholder="—"><small>' + esc(ech.court) + '</small></span>' +
+        '<span class="st-cpt-e" id="cpt-e-' + a.id + '"></span></div>';
+    }).join('') + '</div>' +
+    '<div class="mj-pied"><div id="cpt-apercu"></div>' +
+    '<div class="btn-rang" style="margin:0"><button class="btn primaire plein" id="cpt-ok">Enregistrer</button></div></div>');
+  majCompter(jour);
+  $('#modale-corps .st-cpt').addEventListener('input', function (e) {
+    var i = e.target.closest('[data-cpt]'); if (!i) return;
+    comptes[i.dataset.cpt] = i.value;
+    majCompter(jour);
+  });
+  $('#cpt-ok').addEventListener('click', enregistrerComptage);
+  if (vise) {
+    var c = $('#cpt-' + vise);
+    if (c) {
+      c.focus();
+      if (c.scrollIntoView) c.scrollIntoView({ block: 'center' });
+    }
+  }
+}
+/* La frappe ne refait que la phrase sous la ligne et le pied : le champ
+   garde la main. */
+function majCompter(jour) {
+  var n = 0, tot = 0;
+  produitsACompter().forEach(function (a) {
+    var z = $('#cpt-e-' + a.id); if (!z) return;
+    var e = ecartCompte(a), ech = ST.echelleArt(a.unite, [ST.quantite(a)]), u = ' ' + ech.court;
+    var v = ST.arr(Math.abs(e || 0) * ST.pmp(a), 2);
+    if (e == null) { z.textContent = ''; z.className = 'st-cpt-e'; return; }
+    if (e === 0) { z.textContent = 'Juste : rien à corriger.'; z.className = 'st-cpt-e juste'; return; }
+    n++; tot += e < 0 ? -v : v;
+    z.textContent = e < 0
+      ? 'Il en manque ' + qteLue(ech, -e) + u + ' : perte datée du ' + jour + ', ≈ ' + eur(v) + '.'
+      : qteLue(ech, e) + u + ' de plus que prévu : récupération au coût moyen (≈ ' + eur(v) + '), sans dépense.';
+    z.className = 'st-cpt-e ' + (e < 0 ? 'moins' : 'plus');
+  });
+  var p = $('#cpt-apercu'); if (!p) return;
+  p.innerHTML = n
+    ? '<div class="mj-tot"><b>' + n + ' écart' + (n > 1 ? 's' : '') + '</b><b class="mj-montant num">' +
+      (tot < 0 ? '− ' : '+ ') + eur(ST.arr(Math.abs(tot), 2)) + '</b></div>' +
+      '<small class="muted">gardés dans Pertes, datés du ' + jour + ' ; l’historique n’est pas réécrit</small>'
+    : '<span class="muted">Rien à corriger pour l’instant.</span>';
+}
+function enregistrerComptage() {
+  var date = versDate(C.jourCle(Date.now())), jour = dateCourte(date), n = 0;
+  A.sorties = A.sorties || [];
+  produitsACompter().forEach(function (a) {
+    var e = ecartCompte(a);
+    if (e == null || e === 0) return;
+    var ech = ST.echelleArt(a.unite, [ST.quantite(a)]), u = ' ' + ech.court;
+    var attendu = ST.quantite(a);
+    A.sorties.push({ id: uid(), date: date, perte: true, ecart: e < 0 ? 'manque' : 'surplus',
+      motif: 'Écart d’inventaire : compté ' + qteLue(ech, attendu + e) + u + ', Sylve en attendait ' +
+        qteLue(ech, attendu) + u,
+      num: '', client: '', chantier: null, debours: false, statut: 'fini',
+      /* Le surplus porte son coût moyen du jour : il entre à ce prix, et le
+         coût moyen n'en bouge pas. */
+      lignes: [{ article: a.id, qte: Math.abs(e), prix: e < 0 ? 0 : ST.pmp(a) }], maj: Date.now() });
+    n++;
+  });
+  comptes = {};
+  if (!n) { fermerModale(); toast('Rien à corriger : ce que vous avez compté correspond au stock.'); return; }
+  sauverSorties().then(function () {
+    fermerModale();
+    A.mvt = 'pertes';
+    indexerStock();
+    allerModule('stock', 'commandes');
+    majStock();
+    toast(n + ' écart' + (n > 1 ? 's' : '') + ' enregistré' + (n > 1 ? 's' : '') + ', daté' + (n > 1 ? 's' : '') +
+      ' du ' + jour + ' : les voici dans Pertes.');
+  });
 }
 
 /* ------------------------------------------------ catalogue et carnet

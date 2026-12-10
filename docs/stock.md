@@ -197,3 +197,37 @@ estimation coûterait plus cher que de la ressaisir.
 **Deux vues, jamais une.** Un module réduit à un onglet solitaire est interdit
 par un scénario. *Ma liste* porte la liste et le total ; *Ce que ça pèse*
 répartit par priorité et par catégorie, et isole la TVA récupérable.
+
+## L’inventaire en cartes, et compter le stock (lot e, 4.97.0)
+
+**Trois chiffres par produit** (`htmlTroisStock`, la même fonction pour la
+carte et la fiche) : *en stock* (`quantite`, le réservé y est encore),
+*dont réservé* (`quantiteReservee`, les chantiers acceptés ou en cours),
+*disponible* (`stockFutur`) — négatif, il se dit « il en manque N », en rouge.
+L’ancien « À prévoir » devient « Si les devis en attente sont signés : il en
+restera / manquera N » (`stockPrevu`), seulement s’il y a des devis en attente.
+Les chiffres se lisent dans l’échelle de la carte (`echelleProduit`).
+
+**À recommander** : `ST.aRecommander`, une seule fonction pour l’écran Stock,
+la tuile du ☰ et Aujourd’hui ; chaque produit dit sa raison.
+
+**S1** : une sortie rattachée suit le statut du chantier — réservée à la
+signature, sortie à « Travaux terminés », la facture ne retire rien de plus.
+`majChantier` refait l’index du stock quand le statut change : avant le lot e,
+l’écran gardait le réservé jusqu’au prochain démarrage.
+
+**Compter le stock** (`ouvrirCompter`, S3) : une feuille, tous les produits,
+une case vide ne compte pas ; l’écart s’affiche en direct sans refaire la
+feuille. À l’enregistrement, une sortie par produit, datée du jour, rangée
+dans Pertes :
+
+- un manque : `perte: true, ecart: 'manque'`, prix 0 — une perte comme les
+  autres ;
+- un surplus : `perte: true, ecart: 'surplus'`, au coût moyen du jour figé sur
+  la ligne. `indexerStock` l’indexe comme une **entrée** `recup` : ni commande,
+  ni dépense, ni TVA ; hors « acheté » et « dernier coût », le coût moyen ne
+  bouge pas. Il ne se modifie pas (il ressortirait perte) : il se retire, vers
+  la corbeille.
+
+`motif` dit ce qui a été compté. Ce qui a été enregistré avant ne bouge pas.
+Une version d’avant la 4.97 relirait un surplus comme une perte.

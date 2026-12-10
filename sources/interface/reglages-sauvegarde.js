@@ -795,6 +795,11 @@ function brancherReglagesMarque() {
    plus, et la liste devient un journal qu'on ne lit pas.
    « vue » rend la ligne cliquable et mène à l'écran concerné. */
 var NOTES_MAJ = [
+  { v: '4.97', quoi: [
+    { t: 'Stock : une carte par produit, avec ce qui est en stock, ce qui est réservé pour vos chantiers signés et ce qui reste disponible', vue: 'stock2' },
+    { t: '« Compter le stock » : tapez ce que vous voyez, Sylve note l’écart comme une perte ou une récupération, sans réécrire l’historique', vue: 'stock2' },
+    { t: 'Vos taux ne changent que dans Réglages ▸ Financier : ailleurs (Année, Déclarations, Hypothèses), vous les essayez sans rien changer', vue: 'reglages' }
+  ] },
   { v: '4.96', quoi: [
     { t: 'La dépense se saisit sur une feuille : la catégorie en puces, la TVA en quatre boutons (« sans » d’office pour une assurance), le total toujours en vue', vue: 'depenses' },
     { t: '« Comme la dernière » reprend le fournisseur et les catégories de votre dernière dépense ; les fournisseurs déjà saisis sont proposés', vue: 'depenses' },

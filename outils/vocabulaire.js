@@ -63,7 +63,7 @@ module.exports = {
     'fournisseur', 'note', 'mouvements'],
 
   sorties: ['id', 'maj', 'date', 'chantier', 'client', 'num', 'perte',
-    'debours', 'auto', 'statut', 'lignes', 'note'],
+    'debours', 'auto', 'statut', 'lignes', 'note', 'motif', 'ecart'],
 
   commandes: ['id', 'maj', 'date', 'dateCmd', 'dateLiv', 'num', 'fournisseur',
     'livraison', 'statut', 'lignes', 'note', 'depense', 'taux'],

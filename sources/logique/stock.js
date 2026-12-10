@@ -139,17 +139,31 @@ function ventes(art) { return sorties(art).filter(function (m) { return !m.perte
 function debours(art) { return sorties(art).filter(function (m) { return !m.perte && !!m.debours; }); }
 function pertes(art) { return sorties(art).filter(function (m) { return !!m.perte; }); }
 
+/* Un surplus trouvé en comptant le stock (lot e, S3) entre au coût moyen,
+   sans avoir été acheté : il compte dans le stock et sa valeur, pas dans
+   l'acheté ni dans le prix de la dernière commande. */
+function achats(art) { return entrees(art).filter(function (m) { return !m.recup; }); }
+
 function sommeQte(l) { return l.reduce(function (s, m) { return s + nb(m.qte); }, 0); }
 function quantite(art) { return arr(sommeQte(entrees(art)) - sommeQte(sorties(art)), 3); }
 function quantiteAttendue(art) { return arr(sommeQte(attendues(art)), 3); }
-/* Ce qu'il restera une fois honorés les chantiers acceptés ou en cours. */
+/* Ce que réservent les chantiers acceptés ou en cours : il est encore dans
+   le stock, il en sortira à « Travaux terminés » (S1). */
+function quantiteReservee(art) { return arr(sommeQte(engagees(art)), 3); }
+/* Ce que demandent les devis en attente, s'ils sont signés. */
+function quantitePrevue(art) { return arr(sommeQte(prevues(art)), 3); }
+/* Ce qu'il restera une fois honorés les chantiers acceptés ou en cours :
+   le « disponible » de l'écran (lot e). */
 function stockFutur(art) { return arr(quantite(art) - sommeQte(engagees(art)), 3); }
 /* Et une fois honorés aussi les chantiers seulement prévus ou potentiels. */
 function stockPrevu(art) { return arr(stockFutur(art) - sommeQte(prevues(art)), 3); }
 function quantiteVendue(art) { return arr(sommeQte(ventes(art)), 3); }
 function quantitePerdue(art) { return arr(sommeQte(pertes(art)), 3); }
 function quantiteDebours(art) { return arr(sommeQte(debours(art)), 3); }
-function quantiteAchetee(art) { return arr(sommeQte(entrees(art)), 3); }
+function quantiteAchetee(art) { return arr(sommeQte(achats(art)), 3); }
+function quantiteRecuperee(art) {
+  return arr(sommeQte(entrees(art).filter(function (m) { return !!m.recup; })), 3);
+}
 /* Les ventes datées : ce qui est réellement sorti, hors pertes et hors
    débours — un débours n'est pas une vente, il est refacturé à l'euro près.
    Tout ce qui suit s'appuie là-dessus. */
@@ -227,7 +241,7 @@ function pmp(art) {
 /* Coût de la dernière réception : c'est lui qui sert à chiffrer un devis,
    parce qu'il reflète le prix auquel on rachètera. */
 function dernierCout(art) {
-  var e = entrees(art).slice().sort(function (a, b) { return (b.date || 0) - (a.date || 0); });
+  var e = achats(art).slice().sort(function (a, b) { return (b.date || 0) - (a.date || 0); });
   return e.length ? coutReel(e[0]) : 0;
 }
 function valeurStock(art) { return arr(quantite(art) * pmp(art), 2); }
@@ -284,6 +298,19 @@ function etatStock(art) {
 }
 function nomEtatStock(e) {
   return e === 'rupture' ? 'Rupture' : e === 'faible' ? 'Stock faible' : 'En stock';
+}
+/* La pastille d'une carte (lot e) : un produit que les chantiers signés
+   prennent au-delà de ce qu'il en reste manque, même au-dessus de son seuil
+   — le même critère qu'« À recommander ». */
+function etatCarte(art) {
+  return stockFutur(art) < 0 ? 'manque' : etatStock(art);
+}
+
+/* Écart d'un comptage (lot e, S3) : ce qui est là moins ce que Sylve attend.
+   Une case vide n'est pas un zéro : elle ne dit rien. */
+function ecartComptage(art, compte) {
+  if (compte == null || String(compte).trim() === '') return null;
+  return arr(nb(compte) - quantite(art), 3);
 }
 
 /* ------------------------------------------------------------- ensemble */
@@ -416,7 +443,9 @@ var M = {
   quantiteVendue: quantiteVendue, quantitePerdue: quantitePerdue,
   quantiteDebours: quantiteDebours, quantiteAchetee: quantiteAchetee,
   caVendu: caVendu, caDebours: caDebours, prixVenteMoyen: prixVenteMoyen,
-  etatStock: etatStock, nomEtatStock: nomEtatStock,
+  etatStock: etatStock, nomEtatStock: nomEtatStock, etatCarte: etatCarte, ecartComptage: ecartComptage,
+  quantiteReservee: quantiteReservee, quantitePrevue: quantitePrevue, quantiteRecuperee: quantiteRecuperee,
+  achats: achats,
   nb: nb, arr: arr,
   mouvements: mouvements, entrees: entrees, sorties: sorties,
   quantite: quantite, pmp: pmp, coutReel: coutReel, dernierCout: dernierCout,

@@ -53,8 +53,9 @@ function aller(v) {
   /* Le chemin d'un écran libre se note avant de changer d'écran : il faut
      savoir d'où l'on vient pour savoir où revenir. */
   noterParcours(v);
-  /* L'essai du simulateur d'Année dure le temps de l'écran (lot d2). */
-  if (v !== 'analyses') A.essaiSim = null;
+  /* Un essai de taux dure le temps de son écran (lots d2 et e). */
+  if (v !== 'analyses') { A.essaiSim = null; A.essaiDecl = null; }
+  if (v !== 'revient') A.essaiHyp = null;
   A.vue = v;
   $$('.onglets button').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.vue === v)); });
   amenerPastilleEnVue();
@@ -63,7 +64,9 @@ function aller(v) {
   if (v === 'syntheses') renderSyntheses();
   if (v === 'fichiers') renderFichiers();
   document.body.classList.toggle('v-reglages', v === 'reglages');
-  if (v === 'reglages') { renderReglages(); renderReglagesNav(); }
+  /* Réglages ▸ Financier se remplit depuis le réglage à chaque ouverture :
+     une case restée sur une valeur d'avant la réécrivait (défaut vu au lot d2). */
+  if (v === 'reglages') { renderReglages(); renderReglagesNav(); renderReglagesAlertes(); }
   if (v === 'saisie') { renderRuban(); renderDernieres(); }
   /* les vues de l'entreprise se recalculent à l'ouverture : leurs données
      changent d'un module à l'autre (un chantier localisé ailleurs, un achat
@@ -536,7 +539,12 @@ function brancher() {
   $('#ana-onglets').addEventListener('click', function (e) {
     var b = e.target.closest('[data-ana]');
     /* L'essai du simulateur ne vit que sur Vue d'ensemble. */
-    if (b) { A.vueAna = b.dataset.ana; if (A.vueAna !== 'ensemble') A.essaiSim = null; renderAnalyses(); }
+    if (b) {
+      A.vueAna = b.dataset.ana;
+      if (A.vueAna !== 'ensemble') A.essaiSim = null;
+      if (A.vueAna !== 'declarations') A.essaiDecl = null;
+      renderAnalyses();
+    }
   });
   /* TVA, Dépenses et Année portent chacune les mêmes trois sélecteurs, qui
      écrivent la même période : celle qu'on choisit dans l'une se retrouve
@@ -551,8 +559,6 @@ function brancher() {
     });
   });
   $('#ana-corps').addEventListener('click', function (e) {
-    var gs = e.target.closest('[data-simgarder]');
-    if (gs) { garderEssaiSimulation(gs.dataset.simgarder); return; }
     if (e.target.closest('#decl-vers')) { ouvrirVersement(null); return; }
     var vm = e.target.closest('[data-versmod]');
     if (vm) ouvrirVersement(vm.dataset.versmod);
@@ -572,11 +578,15 @@ function brancher() {
       A.cfg.vlTauxVente = $('#decl-vl-tv').value.trim() === '' ? null : FIN.nb($('#decl-vl-tv').value);
       sauverCfg(); renderAnalyses(); return;
     }
-    if (e.target.closest('#decl-cot') || e.target.closest('#decl-cap') ||
-      e.target.closest('#decl-t1') || e.target.closest('#decl-t2') ||
-      e.target.closest('#decl-base')) {
-      A.cfg.tauxCotisations = FIN.nb($('#decl-cot').value) || null;
-      A.cfg.baseCotisations = $('#decl-base').value === 'brut' ? 'brut' : 'abattu';
+    /* Le taux de cotisations et sa base sont un essai (lot e, règle du
+       10/12) : ils ne se changent que dans Réglages ▸ Financier. */
+    if (e.target.closest('#decl-cot') || e.target.closest('#decl-base')) {
+      essayerDeclaration($('#decl-cot').value, $('#decl-base').value);
+      return;
+    }
+    /* Les tranches de l'impôt n'existent qu'ici : elles s'écrivent ici,
+       sans réécrire le taux de cotisations. */
+    if (e.target.closest('#decl-cap') || e.target.closest('#decl-t1') || e.target.closest('#decl-t2')) {
       A.cfg.impotCapacite = $('#decl-cap').value.trim() === '' ? null : FIN.nb($('#decl-cap').value);
       A.cfg.impotTaux1 = $('#decl-t1').value.trim() === '' ? null : FIN.nb($('#decl-t1').value);
       A.cfg.impotTaux2 = $('#decl-t2').value.trim() === '' ? null : FIN.nb($('#decl-t2').value);
@@ -702,8 +712,10 @@ function brancher() {
   $('#vue-stock2').addEventListener('click', function (e) {
     var f = e.target.closest('[data-artfiche]');
     if (f) { ouvrirFicheArticle(f.dataset.artfiche); return; }
+    else if (e.target.closest('#st-compter')) ouvrirCompter(null);
     else if (e.target.closest('#art-importer') || e.target.closest('#stock-imp-vide')) ouvrirImportStock();
   });
+  $('#cmd-compter').addEventListener('click', function () { ouvrirCompter(null); });
 
   /* --- stock : entrées, sorties, pertes --- */
   $('#mvt-nav').addEventListener('click', function (e) {
@@ -713,9 +725,10 @@ function brancher() {
   $('#cmd-nouvelle').addEventListener('click', function () { nouveauMouvement(); });
   $('#liste-commandes').addEventListener('click', function (e) {
     var m = e.target.closest('[data-cmdmod]'), r = e.target.closest('[data-cmdrecu]'),
-      sm = e.target.closest('[data-srtmod]');
+      sm = e.target.closest('[data-srtmod]'), ss = e.target.closest('[data-srtsup]');
     if (m) ouvrirCommande(m.dataset.cmdmod);
     else if (sm) ouvrirSortieStock(sm.dataset.srtmod);
+    else if (ss) retirerSurplus(ss.dataset.srtsup);
     else if (e.target.closest('#cmd-vide')) nouveauMouvement();
     else if (r) {
       var c = commande(r.dataset.cmdrecu); if (!c) return;

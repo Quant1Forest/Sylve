@@ -32,7 +32,11 @@ const opt = ARGS.filter(a => a.indexOf('--largeurs=') === 0)[0];
 const LARGEURS = (opt ? opt.slice(11) : '320,360').split(',').map(Number);
 /* « --liste » nomme chaque écran mesuré : pour voir lequel a sauté. */
 const LISTE = ARGS.indexOf('--liste') >= 0;
-const ATTENDUS = ['+ depense › trois lignes, Autre ouvert', 'argent › année › simulateur, trois essais'];
+const ATTENDUS = ['+ depense › trois lignes, Autre ouvert', 'argent › année › simulateur, trois essais',
+  /* Lot e : le stock en cartes, ses trois sous-pastilles, Compter et l'essai des Hypothèses. */
+  'stock › inventaire, cartes et à recommander', 'fiche › produit du stock',
+  'stock › entrées/sorties › achats', 'stock › entrées/sorties › sorties', 'stock › entrées/sorties › pertes',
+  'stock › compter, écarts affichés', 'stock › hypothèses, un essai tapé', 'stock › rentabilité, une ligne d’essai'];
 
 function trouverChrome() {
   const candidats = [
@@ -85,13 +89,26 @@ function graine() {
   for (let a = 0; a < 8; a++) {
     articles.push({ id: 'a' + a, nom: 'Protection gaine ventilée tube 60 cm modèle renforcé ' + a, type: 'protection',
       unite: 'unite', prix: 0.9, seuil: 50, fournisseur: 'Pépinières et fournitures forestières réunies',
-      mouvements: [{ id: 'm' + a, date: maintenant - a * JOUR, delta: 500 - a * 10, motif: 'entree' }], maj: maintenant });
+      maj: maintenant });
   }
+  const STOCK_LIGNES = articles.map((x, a) => ({ article: x.id, qte: 500 - a * 10, prix: 0.9 }));
+  const sorties = [
+    { id: 's1', chantier: 'c1', statut: 'accepte', date: maintenant - 2 * JOUR, num: '', client: '', debours: false, perte: false,
+      maj: maintenant, lignes: [{ article: 'a0', qte: 600, prix: 1.4 }, { article: 'a1', qte: 50, prix: 1.4 }] },
+    { id: 's2', chantier: 'c0', statut: 'potentiel', date: maintenant - JOUR, num: '', client: '', debours: false, perte: false,
+      maj: maintenant, lignes: [{ article: 'a2', qte: 300, prix: 1.4 }] },
+    { id: 's3', chantier: 'c4', statut: 'fini', date: maintenant - 9 * JOUR, num: 'F-' + an + '-104', client: 'Coopérative forestière du Haut-Pays',
+      debours: true, perte: false, maj: maintenant, lignes: [{ article: 'a5', qte: 40, prix: 1.2 }] },
+    { id: 'p1', perte: true, ecart: 'manque', statut: 'fini', date: maintenant - 3 * JOUR, num: '', client: '', chantier: null, debours: false,
+      motif: 'Écart d’inventaire : compté 458 u, Sylve en attendait 470 u', maj: maintenant, lignes: [{ article: 'a3', qte: 12, prix: 0 }] },
+    { id: 'p2', perte: true, ecart: 'surplus', statut: 'fini', date: maintenant - 3 * JOUR, num: '', client: '', chantier: null, debours: false,
+      motif: 'Écart d’inventaire : compté 467 u, Sylve en attendait 460 u', maj: maintenant, lignes: [{ article: 'a4', qte: 7, prix: 0.9 }] }
+  ];
   return {
-    chantiers, journees, depenses, articles, sorties: [], piles: [], index: [],
+    chantiers, journees, depenses, articles, sorties, piles: [], index: [],
     commandes: [{ id: 'k1', num: 'K1-' + an, date: maintenant, dateCmd: maintenant, dateLiv: maintenant,
       fournisseur: 'Pépinières et fournitures forestières réunies', statut: 'recu',
-      lignes: [{ article: 'a1', quantite: 200, ttc: 180 }], maj: maintenant }],
+      lignes: STOCK_LIGNES, livraison: 35, maj: maintenant }],
     charges: [{ id: 'g1', libelle: 'Assurance responsabilité civile professionnelle', ttc: 48,
       periodicite: 'mensuel', categorie: 'ASSUR', jour: 5, moisReference: 0, maj: maintenant }],
     achats: [{ id: 'h1', quoi: 'Débroussailleuse thermique professionnelle avec harnais', ttc: 890, taux: 20,
@@ -162,7 +179,7 @@ function parcours() {
       }
     }
     const m = $('#modale'), mi = $('.modale-in');
-    if (/^agenda|^\+ |^fenêtre \+|^fiche ›/.test(nom) && m && !m.hidden && mi && mi.scrollWidth > mi.clientWidth + 1) {
+    if (/^agenda|^\+ |^fenêtre \+|^fiche ›|^stock ›/.test(nom) && m && !m.hidden && mi && mi.scrollWidth > mi.clientWidth + 1) {
       fautifs.push('fenêtre de ' + mi.scrollWidth + ' px dans un cadre de ' + mi.clientWidth);
       relevés.push({ ecran: nom, page: mi.scrollWidth, ecranLargeur: mi.clientWidth, trop: true, barre: barreEntiere, fautifs: fautifs.slice(0, 3) });
       return;
@@ -389,6 +406,48 @@ function parcours() {
       if (document.querySelectorAll('[data-simessai]').length === 3) mesurer('argent › année › simulateur, trois essais');
       else relevés.push({ ecran: 'argent › année › simulateur, trois essais', page: 0, ecranLargeur: 0, trop: true, barre: true,
         fautifs: ['les lignes d’essai ne sont pas là : rien n’a été mesuré'] });
+    }
+    /* Lot e : le stock, écran par écran. */
+    $('#b-menu').click(); await pause(200);
+    const mst = $('#modale [data-menu="stock"]');
+    if (mst) {
+      mst.click(); await pause(450);
+      const inv = $('#onglets [data-vue="stock2"]'); if (inv) { inv.click(); await pause(350); }
+      if (document.querySelectorAll('#stock-table .st-art').length && $('#stock-alertes .st-reco')) mesurer('stock › inventaire, cartes et à recommander');
+      const fa = $('#stock-table [data-artfiche]');
+      if (fa) { fa.click(); await pause(400); mesurer('fiche › produit du stock'); await fermer(); }
+      const es = $('#onglets [data-vue="commandes"]');
+      if (es) {
+        es.click(); await pause(350);
+        const mvts = ['achats', 'sorties', 'pertes'];
+        for (let k = 0; k < mvts.length; k++) {
+          const b = $('#mvt-nav [data-mvt="' + mvts[k] + '"]'); if (!b) continue;
+          b.click(); await pause(300);
+          if ($('#liste-commandes .liste-item')) mesurer('stock › entrées/sorties › ' + mvts[k]);
+        }
+      }
+      if (inv) { inv.click(); await pause(300); }
+      const cpt = $('#st-compter');
+      if (cpt) {
+        cpt.click(); await pause(400);
+        const champs = document.querySelectorAll('#modale [data-cpt]');
+        const taper = function (i, v) { const c = champs[i]; if (c) { c.value = v; c.dispatchEvent(new Event('input', { bubbles: true })); } };
+        taper(0, '1234,5'); taper(1, '3'); taper(2, '0'); await pause(200);
+        if (document.querySelectorAll('#modale .st-cpt-e.moins, #modale .st-cpt-e.plus').length >= 2) mesurer('stock › compter, écarts affichés');
+        await fermer();
+      }
+      const rv = $('#onglets [data-vue="revient"]');
+      if (rv) {
+        rv.click(); await pause(350);
+        const hy = $('#rev-hyp');
+        if (hy) {
+          hy.click(); await pause(350);
+          const c = $('#hy-cot'); if (c) { c.value = '33,5'; c.dispatchEvent(new Event('input', { bubbles: true })); await pause(150); }
+          mesurer('stock › hypothèses, un essai tapé');
+          const ok = $('#hy-ok'); if (ok) { ok.click(); await pause(400); }
+          if ($('#rev-essais [data-hypessai]')) mesurer('stock › rentabilité, une ligne d’essai');
+        }
+      }
     }
     parent.postMessage({ releves: relevés, erreurs: erreurs }, '*');
   })();

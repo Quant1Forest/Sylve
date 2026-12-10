@@ -6,7 +6,7 @@
 (function () {
 'use strict';
 
-var VERSION = '4.96.0-20261111-1300';
+var VERSION = '4.97.0-20261210-1200';
 var $ = function (s) { return document.querySelector(s); };
 function toast(m) { if (window.BCUI && window.BCUI.toast) window.BCUI.toast(m); }
 

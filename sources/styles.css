@@ -1396,3 +1396,63 @@ details.fi-etape.r .no{background:var(--alerte);color:var(--accent-texte)}
 .fi-bas .lien{color:var(--gris);font-weight:500;font-size:12.5px}
 .fi-bas .lien.danger{color:var(--alerte)}
 .fi-pied{position:sticky;bottom:0;background:var(--carte);padding:9px 0 2px}
+/* ---------------------------------------------------------------- Stock (lot e)
+   L'inventaire en cartes (S4) : en stock, dont réservé, disponible en gros ;
+   le reste dessous, en petit. Les couleurs d'état viennent du :root. */
+.st-ok{background:var(--accent)}
+.st-faible{background:var(--tiede)}
+.st-rupture,.st-manque{background:var(--alerte)}
+.st-sorti{background:var(--brun-marque)}
+.st-attendu{background:var(--gris-clair)}
+.st-debours{background:var(--st-trav)}
+.st-kpi .st-k-tiede{border-color:var(--tiede-trait)}
+.st-kpi .st-k-alerte{border-color:var(--alerte)}
+.st-reco .carte-titre h2{flex:none}
+.st-compte{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--tiede);background:var(--tiede-fond);
+  border:1px solid var(--tiede-trait);border-radius:20px;padding:0 8px}
+.st-titre{margin:16px 0 7px}
+.st-cartes{display:grid;gap:8px}
+.st-art{display:grid;gap:8px;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;
+  background:var(--carte);border:1px solid var(--trait);border-radius:var(--r);padding:11px 12px;min-width:0;
+  box-shadow:var(--ombre)}
+.st-art-t{display:flex;align-items:baseline;gap:6px;min-width:0}
+.st-art-t b{font-size:14.5px;min-width:0;overflow-wrap:anywhere}
+.st-art-t small{font-size:12px;color:var(--gris);flex:none}
+.st-art-t .pt{flex:none}
+.st-trois{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.st-trois > span{display:grid;background:var(--carte2);border-radius:var(--r-s);padding:6px 7px;min-width:0}
+.st-trois b{font-size:18px;font-weight:600;letter-spacing:-.01em;overflow-wrap:anywhere}
+.st-trois small{font-size:11px;color:var(--doux)}
+.st-trois .neg{background:var(--alerte-fond)}
+.st-trois .neg b,.st-trois .neg small{color:var(--alerte)}
+.st-prev{font-size:12.5px;color:var(--tiede)}
+.st-plus{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px;color:var(--gris);min-width:0}
+.st-plus > span{min-width:0;overflow-wrap:anywhere}
+.st-plus b{color:var(--encre);font-weight:600}
+.st-total{margin-top:9px;padding:10px 12px;border-radius:var(--r);background:var(--carte2)}
+.st-total > div{display:flex;justify-content:space-between;align-items:baseline;gap:9px;font-weight:600}
+.st-total small{display:block;font-size:12px;color:var(--gris);margin-top:2px}
+.st-actions{margin:12px 0 4px;align-items:center}
+.st-aide{font-size:12px;color:var(--gris);margin:12px 0 0}
+.st-fiche-trois{display:grid;gap:7px}
+.st-groupe{margin:12px 0 4px}
+.st-groupe:first-child{margin-top:0}
+.etiq.st-faible,.etiq.st-debours,.etiq.st-attendu{color:var(--accent-texte)}
+/* Compter le stock (S3) : une ligne par produit, l'écart sous la ligne. */
+.st-cpt{display:grid;gap:0;padding:4px 11px}
+.st-cpt-l{display:grid;grid-template-columns:minmax(0,1fr) 7.5em;gap:4px 10px;align-items:center;
+  padding:9px 0;border-bottom:1px solid var(--trait)}
+.st-cpt-l:last-child{border-bottom:0}
+.st-cpt-l.vise{background:var(--accent-doux);margin:0 -11px;padding:9px 11px;border-radius:var(--r-s)}
+.st-cpt-n{display:grid;min-width:0}
+.st-cpt-n b{font-size:14px;overflow-wrap:anywhere}
+.st-cpt-n small{font-size:12px;color:var(--gris)}
+.st-cpt-c{display:flex;align-items:center;gap:5px;min-width:0}
+.st-cpt-c input{width:0;flex:1;min-width:0;text-align:right;font-family:var(--mono);font-size:16px}
+.st-cpt-c small{font-size:12px;color:var(--gris);flex:none}
+.st-cpt-e{grid-column:1 / -1;font-size:12.5px}
+.st-cpt-e:empty{display:none}
+.st-cpt-e.juste{color:var(--accent)}
+.st-cpt-e.moins{color:var(--alerte)}
+.st-cpt-e.plus{color:var(--tiede)}
+.st-cpt-aide{margin:0 0 9px}

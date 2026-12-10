@@ -176,12 +176,16 @@ function barresObjectif(lignes, objectif, o) {
 }
 
 /* ---------------------------------------------------- prix de revient */
+/* Abattement, cotisations et impôt viennent des réglages, ou de l'essai
+   posé dans Hypothèses (lot e) : un taux ne change que depuis Réglages. */
+var CLES_HYP = ['ab', 'cot', 'imp'];
 function fiscStock() {
   var c = A.cfg || {};
+  var s = etatEssai(A.essaiHyp);
   return {
-    abattement: c.abattementVente != null ? c.abattementVente : 0.71,
-    cotisations: FIN.nb(c.tauxCotisations) / 100,
-    impot: FIN.nb(c.tauxImpot) / 100,
+    abattement: s.ab / 100,
+    cotisations: s.cot / 100,
+    impot: s.imp / 100,
     /* La CFE est un montant annuel fixe. Rapportée au chiffre d'affaires
        d'une année type, elle donne la part qu'elle pèse sur chaque euro
        encaissé — et se recalcule seule quand l'avis change. */
@@ -205,6 +209,7 @@ function coutRetenu(art) {
 
 function renderRevient() {
   var z = $('#rev-form'); if (!z) return;
+  if ($('#rev-essais')) $('#rev-essais').innerHTML = htmlEssais(A.essaiHyp, CLES_HYP, 'data-hypessai');
   var r = A.revient || (A.revient = { article: null, prix: '', base: 'pmp', onglet: 'simul', mode: 'saisi' });
   if (!r.onglet) r.onglet = 'simul';
   $$('#rev-nav .chip').forEach(function (b) {
@@ -638,19 +643,20 @@ function tableauPerformance() {
 /* Les hypothèses fiscales, au même endroit que dans le classeur. */
 function ouvrirHypotheses() {
   var c = A.cfg || {};
-  var ab = c.abattementVente != null ? c.abattementVente : 0.71;
+  var s = etatEssai(A.essaiHyp);
+  var virg = function (v) { return v ? String(v).replace('.', ',') : ''; };
   modale('Hypothèses',
     '<p class="muted" style="font-size:12.5px;margin:0 0 12px">Micro-BIC et MSA. ' +
-    'Ces taux servent partout : prix conseillés, bénéfice net, performance.</p>' +
+    'Les trois premiers taux viennent de vos réglages : ici, vous les essayez sans les changer, ' +
+    'le temps de cet écran. Vos taux se changent dans ' +
+    '<button type="button" class="lien-regl" data-versregl="fin">Réglages ▸ Financier</button>.</p>' +
     '<div class="grille g2">' +
     '<div class="champ"><label class="eyebrow" for="hy-ab">Abattement vente (%)</label>' +
-    '<input type="text" id="hy-ab" class="gros" inputmode="decimal" value="' + E.fmt(ab * 100, 0) + '"></div>' +
+    '<input type="text" id="hy-ab" class="gros" inputmode="decimal" value="' + virg(s.ab) + '"></div>' +
     '<div class="champ"><label class="eyebrow" for="hy-cot">Cotisations MSA (%)</label>' +
-    '<input type="text" id="hy-cot" class="gros" inputmode="decimal" value="' +
-    (c.tauxCotisations != null ? String(c.tauxCotisations).replace('.', ',') : '') + '"></div>' +
+    '<input type="text" id="hy-cot" class="gros" inputmode="decimal" value="' + virg(s.cot) + '"></div>' +
     '<div class="champ"><label class="eyebrow" for="hy-imp">Impôt sur le revenu (%)</label>' +
-    '<input type="text" id="hy-imp" class="gros" inputmode="decimal" value="' +
-    (c.tauxImpot != null ? String(c.tauxImpot).replace('.', ',') : '') + '"></div>' +
+    '<input type="text" id="hy-imp" class="gros" inputmode="decimal" value="' + virg(s.imp) + '"></div>' +
     '<div class="champ"><label class="eyebrow" for="hy-cfe">CFE par unité (€)</label>' +
     '<input type="text" id="hy-cfe" inputmode="decimal" value="' + (c.cfeUnitaire || '') + '"></div>' +
     '<div class="champ"><label class="eyebrow" for="hy-ben">Bénéfice souhaité (%)</label>' +
@@ -681,15 +687,19 @@ function ouvrirHypotheses() {
 
   $('#hy-ok').addEventListener('click', function () {
     var a = FIN.nb($('#hy-ab').value);
-    A.cfg.abattementVente = (a > 0 && a < 100) ? a / 100 : 0.71;
-    A.cfg.tauxCotisations = FIN.nb($('#hy-cot').value) || null;
-    A.cfg.tauxImpot = FIN.nb($('#hy-imp').value) || null;
+    /* Seuls la CFE par unité, le bénéfice et la marge souhaités sont des
+       réglages propres à cet écran : ils s'enregistrent. Le reste est un essai. */
+    A.essaiHyp = poserEssai({
+      ab: (a > 0 && a < 100) ? a : s.regle.ab,
+      cot: $('#hy-cot').value, imp: $('#hy-imp').value
+    }, CLES_HYP);
     A.cfg.cfeUnitaire = FIN.nb($('#hy-cfe').value) || null;
     A.cfg.cibleBenefice = FIN.nb($('#hy-ben').value) || 10;
     A.cfg.cibleMarge = FIN.nb($('#hy-mar').value) || 30;
     sauverCfg();
-    fermerModale(); renderRevient(); renderReglages(); renderAnalyses();
-    toast('Hypothèses enregistrées.');
+    fermerModale(); renderRevient();
+    toast(A.essaiHyp ? 'Essai posé : vos réglages ne changent pas. Bénéfice et marge souhaités enregistrés.'
+      : 'Bénéfice et marge souhaités enregistrés.');
   });
 }
 
@@ -805,6 +815,8 @@ window.BCUI = { toast: toast,
      même des liens internes et des notes de mise à jour. */
   _allerModule: function (m, v) { allerModule(m, v); },
   _moduleDeVue: function (v) { return moduleDeVue(v); },
-  _ouvrirChantier: function (id, vers) { ouvrirChantier(id, vers); } };
+  _ouvrirChantier: function (id, vers) { ouvrirChantier(id, vers); },
+  /* Les taux que la rentabilité retient, essai compris (lot e). */
+  _fiscStock: function () { return fiscStock(); } };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
 else init();

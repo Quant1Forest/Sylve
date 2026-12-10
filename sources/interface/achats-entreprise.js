@@ -226,6 +226,7 @@ function situationModule(m) {
 function renderReglagesAlertes() {
   if ($('#r-cot')) $('#r-cot').value = (A.cfg && A.cfg.tauxCotisations != null) ? A.cfg.tauxCotisations : '';
   if ($('#r-imp')) $('#r-imp').value = (A.cfg && A.cfg.tauxImpot != null) ? A.cfg.tauxImpot : '';
+  if ($('#r-base')) $('#r-base').value = (A.cfg && A.cfg.baseCotisations === 'brut') ? 'brut' : 'abattu';
   if ($('#r-abv')) $('#r-abv').value = Math.round(((A.cfg && A.cfg.abattementVente != null) ? A.cfg.abattementVente : 0.71) * 100);
   if ($('#r-cfe')) $('#r-cfe').value = (A.cfg && A.cfg.cfeAnnuelle) || '';
   if ($('#r-cfeca')) $('#r-cfeca').value = (A.cfg && A.cfg.cfeCaRef) || '';
@@ -238,17 +239,23 @@ function renderReglagesAlertes() {
   if ($('#r-we')) $('#r-we').checked = !!(A.cfg && A.cfg.weekends);
 }
 function brancherReglagesAlertes() {
-  var majFisc = function () {
-    A.cfg.tauxCotisations = FIN.nb($('#r-cot').value) || null;
-    A.cfg.tauxImpot = FIN.nb($('#r-imp').value) || null;
-    var ab = FIN.nb($('#r-abv').value);
-    A.cfg.abattementVente = (ab > 0 && ab < 100) ? ab / 100 : 0.71;
-    A.cfg.cfeAnnuelle = FIN.nb($('#r-cfe').value) || null;
-    A.cfg.cfeCaRef = FIN.nb($('#r-cfeca').value) || null;
-    sauverCfg(); renderRevient(); renderAnalyses();
+  /* Chaque case n'écrit que sa valeur : quand une seule fonction les
+     relisait toutes, une case restée sur une valeur d'avant réécrivait un
+     taux changé ailleurs (défaut vu au lot d2). */
+  var ECRIT_FISC = {
+    '#r-cot': function (v) { A.cfg.tauxCotisations = FIN.nb(v) || null; },
+    '#r-imp': function (v) { A.cfg.tauxImpot = FIN.nb(v) || null; },
+    '#r-base': function (v) { A.cfg.baseCotisations = v === 'brut' ? 'brut' : 'abattu'; },
+    '#r-abv': function (v) { var ab = FIN.nb(v); A.cfg.abattementVente = (ab > 0 && ab < 100) ? ab / 100 : 0.71; },
+    '#r-cfe': function (v) { A.cfg.cfeAnnuelle = FIN.nb(v) || null; },
+    '#r-cfeca': function (v) { A.cfg.cfeCaRef = FIN.nb(v) || null; }
   };
-  ['#r-cot', '#r-imp', '#r-abv', '#r-cfe', '#r-cfeca'].forEach(function (id) {
-    var el = $(id); if (el) el.addEventListener('change', majFisc);
+  Object.keys(ECRIT_FISC).forEach(function (id) {
+    var el = $(id);
+    if (el) el.addEventListener('change', function () {
+      ECRIT_FISC[id](this.value);
+      sauverCfg(); renderRevient(); renderAnalyses();
+    });
   });
   ['#r-l100', '#r-pl'].forEach(function (id) {
     var el = $(id);

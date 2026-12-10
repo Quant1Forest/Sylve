@@ -254,18 +254,18 @@ scenario('Import CSV : le stock retombe sur les chiffres du tableur', async () =
     t.fichier('#is-fichier', f, lire(f)); await t.pause(350);
     t.clic('#is-ok'); await t.pause(450);
   }
-  const lignes = t.$$('#stock-table tbody tr').map(r => [...r.children].map(c => c.textContent.trim()));
-  const par = n => lignes.find(l => l[0].indexOf(n) === 0);
+  /* L'inventaire est en cartes depuis le lot e : on lit chaque chiffre par
+     son nom (data-st), plus par sa colonne. */
   /* Les exemples sont inventés depuis la 4.83 — les anciens portaient les
      quantités et les prix de son vrai stock. Les valeurs attendues ont été
      recalculées à part, par la règle écrite dans index.html, après avoir
      vérifié que ce calcul retrouvait exactement celles des anciens fichiers. */
-  verifier('gaine 14×120 : coût unitaire réel', '0,8905', par('Gaine de protection 14*120')[5]);
-  verifier('tuteur châtaignier : coût unitaire réel', '0,7325', par('Tuteur en châtaignier')[5]);
-  verifier('tuteur acacia : stock futur', '500', par('Tuteur en Acacia')[4]);
+  verifier('gaine 14×120 : coût unitaire réel', '0,8905', chiffreStock(t, 'Gaine de protection 14*120', 'cout'));
+  verifier('tuteur châtaignier : coût unitaire réel', '0,7325', chiffreStock(t, 'Tuteur en châtaignier', 'cout'));
+  verifier('tuteur acacia : disponible (l’ancien stock futur)', '500', chiffreStock(t, 'Tuteur en Acacia', 'dispo'));
   /* Les milliers sont séparés par une espace insécable (U+00A0) depuis la
      4.37 : « 3 703,00 » se lit, « 3703,00 » se déchiffre. */
-  verifier('valeur totale du stock', '3 703,00', lignes[lignes.length - 1].slice(-1)[0]);
+  verifier('valeur totale du stock', '3\u00A0703,00\u00A0€', t.$('[data-st="valeurtotale"]').textContent);
   verifier('aucune erreur', [], t.erreurs);
 });
 
@@ -3064,9 +3064,9 @@ scenario('Inventaire : on n’additionne pas des millilitres avec des pièces', 
       lignes: [{ article: 'a1', qte: 34000, prix: 0.01 }, { article: 'a2', qte: 500, prix: 1.2 }] }]
   }));
   await t.pause(300);
-  const tot = t.$('#stock-table .tot');
+  const tot = t.$('#st-total');
   verifierVrai('la ligne de total existe', tot);
-  verifierVrai('elle renonce aux quantités', /unités différentes/.test(tot.textContent));
+  verifierVrai('elle renonce aux quantités', /Unités différentes/.test(tot.textContent));
   verifierVrai('mais garde la valeur en euros', /\u20AC|\d/.test(tot.textContent));
 
   /* Un catalogue d'une seule unité, lui, se totalise sans mentir. */
@@ -3079,7 +3079,7 @@ scenario('Inventaire : on n’additionne pas des millilitres avec des pièces', 
   }));
   await u.pause(300);
   verifierVrai('unités identiques : le total revient',
-    /800/.test(u.$('#stock-table .tot').textContent));
+    /800/.test(u.$('#st-total').textContent));
   verifier('aucune erreur', [], t.erreurs.concat(u.erreurs));
 });
 
@@ -3169,17 +3169,10 @@ scenario('Stock : un débours sort bien du stock', async () => {
     ]
   }));
   await t.pause(350);
-  /* On lit par le nom de la colonne, pas par sa position : l'ordre a déjà
-     changé une fois, et un test qui compte les cases casse pour rien. */
-  const entetes = t.$$('#stock-table thead th').map(e => e.textContent.trim());
-  const cellules = t.$$('#stock-table tbody tr')[0].children;
-  const col = nom => {
-    const i = entetes.indexOf(nom);
-    return i < 0 ? null : cellules[i].textContent.trim();
-  };
-  verifier('500 achetés', '500', col('Acheté'));
-  verifier('150 sortis, débours compris', '150', col('Sorti'));
-  verifier('il reste 350 en stock', '350', col('En stock'));
+  /* On lit chaque chiffre par son nom, pas par sa place. */
+  verifier('500 achetés', '500', chiffreStock(t, 'Tuteur', 'achete'));
+  verifier('150 sortis, débours compris', '150', chiffreStock(t, 'Tuteur', 'sorti'));
+  verifier('il reste 350 en stock', '350', chiffreStock(t, 'Tuteur', 'stock'));
   /* Et le débours ne se compte pas comme une vente : la sortie le dit. */
   t.clic('[data-vue="commandes"]'); await t.pause(300);
   t.clic('[data-mvt="sorties"]'); await t.pause(250);
@@ -3202,20 +3195,18 @@ scenario('Stock : un débours sort bien du stock', async () => {
   });
 
 scenario('Inventaire : ce qu’il reste se lit sans faire défiler', async () => {
-  /* « En stock » était au bout d'un défilement horizontal, alors que c'est la
-     seule colonne qu'on vient vraiment lire. */
+  /* « En stock » était au bout d'un défilement horizontal ; depuis le lot e
+     c'est le premier des trois chiffres de chaque carte. */
   const t = await ouvrir(STOCK());
   await t.pause(350);
-  const entetes = t.$$('#stock-table thead th').map(e => e.textContent.trim());
-  verifier('le produit d’abord', 'Produit', entetes[0]);
-  verifier('puis ce qu’il reste', 'En stock', entetes[1]);
-  verifierVrai('l’acheté vient après', entetes.indexOf('Acheté') > 1);
-  /* Et la valeur reste la colonne qui a du sens à totaliser. */
-  const cellules = t.$$('#stock-table tbody tr')[0].children;
-  verifier('la première valeur lue est le stock', '900', cellules[1].textContent.trim());
+  const carte = carteStock(t, 'Bambou');
+  verifierVrai('une carte par produit', !!carte && t.$$('#stock-table .st-art').length === 2);
+  verifier('les trois chiffres, dans l’ordre', ['stock', 'reserve', 'dispo'],
+    [...carte.querySelectorAll('.st-trois [data-st]')].map(e => e.dataset.st));
+  verifier('la première valeur lue est le stock', '900', chiffreStock(t, 'Bambou', 'stock'));
 
   /* Où dort l'argent, là où il fait son état des lieux. */
-  const resume = t.$('#stock-resume').textContent;
+  const resume = t.$('#stock-argent').textContent;
   verifierVrai('la valeur par produit est montrée', /Où dort votre argent/.test(resume));
   verifierVrai('la gaine passe devant le bambou', /Gaine[\s\S]*Bambou/.test(resume));
   verifier('aucune erreur', [], t.erreurs);
@@ -5899,9 +5890,18 @@ scenario('Déclarations : la base des cotisations est dite, et se change', async
     /cotisations sur 500/.test(t.texte('#ana-corps')));
 
   t.choisir('#decl-base', 'brut'); await t.pause(450);
-  verifier('le choix est retenu', 'brut', (t.stock('cfg') || {}).baseCotisations);
+  /* Depuis le lot e, c'est un essai : un taux ne change que depuis Réglages. */
+  verifier('le choix reste sur l’écran', 'brut', t.$('#decl-base').value);
+  verifier('mais n’est pas écrit dans les réglages', undefined, (t.stock('cfg') || {}).baseCotisations);
+  verifierVrai('une ligne d’essai le dit', /Essai : le chiffre d’affaires brut/.test(t.texte('[data-declessai="base"]')));
   verifierVrai('et le calcul suit le brut',
     /cotisations sur 1 000/.test(t.texte('#ana-corps').replace(/\u00A0/g, ' ')));
+  /* La base se règle dans Réglages ▸ Financier. */
+  await parMenu(t, 'reglages');
+  verifier('Réglages la montre, après abattement', 'abattu', t.$('#r-base').value);
+  t.choisir('#r-base', 'brut'); await t.pause(300);
+  verifier('Réglages l’écrit', 'brut', (t.stock('cfg') || {}).baseCotisations);
+  verifier('sans toucher au taux', 25, (t.stock('cfg') || {}).tauxCotisations);
   verifier('aucune erreur', [], t.erreurs);
 });
 
@@ -10764,6 +10764,17 @@ async function ficheB1(t, id) {
   return t;
 }
 const etapeB1 = (t, i) => t.texte('#f-etapes [data-etape="' + i + '"]') || '';
+/* Lot e : une carte de l'inventaire, par le début du nom de son produit,
+   et l'un de ses chiffres par son nom (data-st). */
+function carteStock(t, nom) {
+  return t.$$('#stock-table .st-art').filter(b => {
+    const n = b.querySelector('.st-art-t b'); return !!n && n.textContent.indexOf(nom) === 0;
+  })[0] || null;
+}
+function chiffreStock(t, nom, cle) {
+  const c = carteStock(t, nom), e = c && c.querySelector('[data-st="' + cle + '"]');
+  return e ? (e.querySelector('b') || e).textContent.replace(/\s+/g, ' ').trim() : null;
+}
 const resumeB1 = (t, i) => t.texte('#f-etapes [data-etape="' + i + '"] summary') || '';
 const ouvertesB1 = t => t.$$('#f-etapes details[open]').map(d => d.dataset.etape);
 const chB1 = (t, id) => (t.stock('chantiers') || []).filter(c => c.id === id)[0] || {};
@@ -12823,7 +12834,7 @@ scenario('Dépense : la frappe ne refait aucun champ, le clavier reste ouvert', 
 });
 
 /* --------------------------------------------------------------------- */
-scenario('Argent ▸ Année : le simulateur est un essai, « Garder ce taux » écrit le réglage', async () => {
+scenario('Argent ▸ Année : le simulateur est un essai, seul Réglages écrit le taux', async () => {
   const t = await ouvrir(Object.assign(grainesD1(), { cfg: { tauxCotisations: 25, tauxImpot: 2 } }));
   const FIN = t.w.BCF, eur = v => d1Eur(t, v);
   const bA = FIN.bornes('annee', D1_AN, 0);
@@ -12844,7 +12855,8 @@ scenario('Argent ▸ Année : le simulateur est un essai, « Garder ce taux » �
   verifier('le simulateur calcule avec le taux essayé : 30 % de 1 412', sansBlancs(eur(423.6)), carreau('cotisations'));
   verifier('le champ garde le taux essayé', '30', t.$('#sim-cot').value);
   verifier('une ligne le dit', 'CotisationsEssai : 30 % · vos réglages : 25 %', insecables(t.texte('[data-simessai="cot"] span')));
-  verifier('avec son bouton', 'Garder ce taux', t.texte('[data-simgarder="cot"]'));
+  verifier('sans bouton qui écrirait le réglage (lot e)', [], t.$$('#sim-carte button:not(.lien-regl)').map(b => b.textContent));
+  verifierVrai('elle mène à Réglages ▸ Financier', !!t.$('#sim-essais [data-versregl="fin"]'));
   verifierVrai('seul le taux essayé a sa ligne', t.$$('[data-simessai]').length === 1);
   /* La période choisie en haut ne défait pas l'essai : c'est le même écran. */
   t.choisir('#an-type', 'trimestre'); await t.pause(200);
@@ -12862,28 +12874,273 @@ scenario('Argent ▸ Année : le simulateur est un essai, « Garder ce taux » �
   verifier('Réglages ▸ Financier garde 25', '25', String(t.$('#r-cot').value));
   await annee();
   verifier('en quittant l’écran, l’essai s’efface', ['25', null], [t.$('#sim-cot').value, t.$('#sim-essais')]);
-  /* « Garder ce taux » est le seul geste qui écrit. */
+  /* Deux essais, deux lignes ; aucun n'écrit. */
   t.choisir('#sim-cot', '30'); await t.pause(200);
   t.choisir('#sim-imp', '5'); await t.pause(200);
   verifier('deux essais, deux lignes', ['cot', 'imp'], t.$$('[data-simessai]').map(e => e.dataset.simessai));
-  t.clic('[data-simgarder="cot"]'); await t.pause(300);
-  verifier('« Garder ce taux » écrit ce taux, et lui seul', [30, 2], [t.stock('cfg').tauxCotisations, t.stock('cfg').tauxImpot]);
-  verifierVrai('et le confirme au « vous »', /^C’est gardé : vos réglages disent maintenant 30 % de cotisations\.$/.test(insecables(t.texte('#toast'))));
-  verifier('l’autre essai reste un essai', ['imp'], t.$$('[data-simessai]').map(e => e.dataset.simessai));
   verifier('qui dit', 'ImpôtEssai : 5 % · vos réglages : 2 %', insecables(t.texte('[data-simessai="imp"] span')));
   /* « Appliqués sur » est un essai, lui aussi. */
   t.choisir('#sim-base', 'brut'); await t.pause(200);
   verifier('la base essayée n’est pas écrite', undefined, t.stock('cfg').baseCotisations);
   verifier('cotisations sur le brut : 30 % de 2 859,70', sansBlancs(eur(857.91)), carreau('cotisations'));
-  verifier('sa ligne, son bouton', ['Appliqués surEssai : le chiffre d’affaires brut · vos réglages : le montant après abattement', 'Garder ce choix'],
-    [t.texte('[data-simessai="base"] span'), t.texte('[data-simgarder="base"]')]);
-  t.choisir('#sim-base', 'abattu'); await t.pause(200);
-  /* Déclarations et Réglages reprennent le taux gardé. */
+  verifier('sa ligne', 'Appliqués surEssai : le chiffre d’affaires brut · vos réglages : le montant après abattement',
+    t.texte('[data-simessai="base"] span'));
+  verifier('rien n’est écrit', [25, 2, undefined], [t.stock('cfg').tauxCotisations, t.stock('cfg').tauxImpot, t.stock('cfg').baseCotisations]);
+  /* Le lien mène à Réglages ▸ Financier, où le taux se change. */
+  t.clic('#sim-essais [data-versregl="fin"]'); await t.pause(300);
+  verifier('le lien ouvre les Réglages', true, t.$('#vue-reglages').classList.contains('actif'));
+  verifier('Réglages ▸ Financier garde 25', '25', String(t.$('#r-cot').value));
+  t.choisir('#r-cot', '28'); await t.pause(300);
+  verifier('Réglages écrit ce taux, et lui seul', [28, 2], [t.stock('cfg').tauxCotisations, t.stock('cfg').tauxImpot]);
+  await annee();
+  verifier('le simulateur le reprend aussitôt, sans essai', ['28', null], [t.$('#sim-cot').value, t.$('#sim-essais')]);
   t.clic('[data-ana="declarations"]'); await t.pause(200);
-  verifier('Déclarations reprend le taux gardé', '30', t.$('#decl-cot').value);
-  verifierVrai('et calcule avec lui', sansBlancs(t.texte('#ana-corps')).indexOf(sansBlancs(eur(423.6))) >= 0);
+  verifier('Déclarations aussi', '28', t.$('#decl-cot').value);
+  verifier('aucune erreur', [], t.erreurs);
+});
+
+/* --------------------------------------------------------------------- */
+/* Lot e : un produit, 100 en stock ; un chantier signé en réserve 30 (ou
+   « reserve »), un devis envoyé en demanderait 50. Graine au format d'avant
+   le lot : ni « ecart » ni « motif », comme une sauvegarde ancienne. */
+const STOCK_E = reserve => Object.assign({}, VIDE, {
+  module: 'stock',
+  chantiers: [chA('c1', { nom: 'Vaux', statut: 'accepte' }), chA('c2', { nom: 'Bief', statut: 'envoye' })],
+  articles: [{ id: 'a1', nom: 'Gaine', type: 'protection', unite: 'unite', seuil: 10, maj: Date.now() }],
+  commandes: [{ id: 'k1', num: 'C-1', statut: 'recu', dateCmd: JA(-20), dateLiv: JA(-20), maj: Date.now(),
+    lignes: [{ article: 'a1', qte: 100, prix: 1 }] }],
+  sorties: [
+    { id: 's1', chantier: 'c1', statut: 'accepte', date: JA(-5), num: '', client: '', debours: false, perte: false,
+      maj: Date.now(), lignes: [{ article: 'a1', qte: reserve || 30, prix: 2 }] },
+    { id: 's2', chantier: 'c2', statut: 'aprevoir', date: JA(-2), num: '', client: '', debours: false, perte: false,
+      maj: Date.now(), lignes: [{ article: 'a1', qte: 50, prix: 2 }] }]
+});
+
+scenario('Stock (lot e) : en stock, dont réservé, disponible — et si les devis en attente sont signés (S4)', async () => {
+  const t = await ouvrir(STOCK_E());
+  await t.pause(300);
+  verifier('100 en stock, dont 30 réservés, 70 disponibles', ['100', '30', '70'],
+    ['stock', 'reserve', 'dispo'].map(k => chiffreStock(t, 'Gaine', k)));
+  verifier('le devis en attente se dit à part', 'Si les devis en attente sont signés : il en restera 20 u',
+    t.texte('#stock-table [data-st="prevu"]'));
+  verifierVrai('rien à recommander', !t.$('#stock-alertes .st-reco'));
+  /* La fiche du produit montre les mêmes chiffres, par la même fonction. */
+  t.clic('#stock-table [data-artfiche="a1"]'); await t.pause(300);
+  verifier('la fiche reprend les trois chiffres', ['100', '30', '70'],
+    ['stock', 'reserve', 'dispo'].map(k => t.texte('.st-fiche-trois [data-st="' + k + '"] b')));
+  verifierVrai('et ses mouvements disent « réservé »', /· réservé/.test(t.texte('#modale-corps')) && !/engagé/.test(t.texte('#modale-corps')));
+  t.clic('#modale-x'); await t.pause(150);
+  /* Entrées/sorties : les réservées d'abord, puis ce que le devis réserverait. */
+  t.clic('[data-vue="commandes"]'); await t.pause(250);
+  verifier('trois sous-pastilles', ['achats', 'sorties', 'pertes'], t.$$('#mvt-nav [data-mvt]').map(b => b.dataset.mvt));
+  t.clic('[data-mvt="sorties"]'); await t.pause(250);
+  verifier('Réservé, puis « si les devis… »', ['engage', 'prevu'], t.$$('[data-sgroupe]').map(e => e.dataset.sgroupe));
+  verifierVrai('la réservée dit quand elle sortira',
+    /réservé depuis la signature, sortira à « Travaux terminés »/.test(t.texte('[data-sortie="s1"]')));
+  verifier('le bouton suit la sous-pastille', 'Sortie à la main', t.texte('#cmd-nouvelle'));
+
+  /* Les chantiers signés prennent 130 : il en manque 30, en rouge, et le
+     produit passe « à recommander », raison dite. */
+  const u = await ouvrir(STOCK_E(130));
+  await u.pause(300);
+  verifier('disponible : il en manque 30', ['30', 'il en manque'],
+    [chiffreStock(u, 'Gaine', 'dispo'), u.texte('#stock-table [data-st="dispo"] small')]);
+  verifierVrai('le chiffre est marqué', u.$('#stock-table [data-st="dispo"]').classList.contains('neg'));
+  verifierVrai('la pastille de la carte dit le manque', !!u.$('#stock-table .st-art .pt.st-manque'));
+  verifierVrai('à recommander, avec sa raison : ' + u.texte('#stock-alertes'),
+    /il en manque 30 u pour les chantiers signés · 100 u en stock/.test(u.texte('#stock-alertes')));
+  verifier('et le devis en attente aggraverait', 'Si les devis en attente sont signés : il en manquera 80 u',
+    u.texte('#stock-table [data-st="prevu"]'));
+  verifier('aucune erreur', [], t.erreurs.concat(u.erreurs));
+});
+
+/* --------------------------------------------------------------------- */
+scenario('Stock (lot e) : « Travaux terminés » fait sortir le réservé, la facture ne retire rien de plus (S1)', async () => {
+  const t = await ouvrir(Object.assign({}, VIDE, {
+    chantiers: [chA('c1', { nom: 'Vaux', statut: 'encours', aDevis: false,
+      lignes: [{ travail: 'PROTEC', unite: 'u', quantite: 30, prix: 2, nature: 'vente', article: 'a1' }] })],
+    articles: [{ id: 'a1', nom: 'Gaine', type: 'protection', unite: 'unite', maj: Date.now() }],
+    commandes: [{ id: 'k1', num: 'C-1', statut: 'recu', dateCmd: JA(-20), dateLiv: JA(-20), maj: Date.now(),
+      lignes: [{ article: 'a1', qte: 100, prix: 1 }] }],
+    sorties: [{ id: 's1', auto: true, chantier: 'c1', statut: 'fini', date: JA(-5), num: '', client: '',
+      debours: false, perte: false, maj: Date.now(), lignes: [{ article: 'a1', qte: 30, prix: 2 }] }]
+  }));
+  const stock = async () => { await parMenu(t, 'stock'); await t.pause(200);
+    return ['stock', 'reserve', 'dispo', 'sorti'].map(k => chiffreStock(t, 'Gaine', k)); };
+  verifier('en cours : 100 en stock, dont 30 réservés', ['100', '30', '70', '0'], await stock());
+  await ficheB1(t, 'c1');
+  t.clic('#f-termine'); await t.pause(450);
+  verifier('le chantier est terminé', 'termine', t.stock('chantiers')[0].statut);
+  verifier('« Travaux terminés » : les 30 sortent', ['70', '—', '70', '30'], await stock());
+  /* Un chantier sans devis n'a pas de « montant du devis » (correctif du 10/12). */
+  await ficheB1(t, 'c1');
+  verifier('le bouton dit « Facturer ce montant »', 'Facturer ce montant', t.texte('#f-facturer'));
+  t.saisir('#ff-num-an', '2026'); t.saisir('#ff-num-rg', '42'); t.clic('#f-facturer'); await t.pause(450);
+  verifier('le chantier est facturé', 'facture', t.stock('chantiers')[0].statut);
+  verifier('la facture ne retire rien de plus', ['70', '—', '70', '30'], await stock());
+  verifier('une seule sortie pour ce chantier', 1, t.stock('sorties').filter(x => x.chantier === 'c1').length);
+  verifier('aucune erreur', [], t.erreurs);
+});
+
+/* --------------------------------------------------------------------- */
+scenario('Chantier : avec un devis, le bouton reprend « le montant du devis » ; sans, il n’en parle pas', async () => {
+  const lignes = [{ travail: 'DEGAG', unite: 'ha', quantite: 2, prix: 500, nature: 'prestation' }];
+  const t = await ouvrir(Object.assign({}, VIDE, {
+    chantiers: [chA('c1', { nom: 'Vaux', statut: 'termine', aDevis: true, lignes }),
+      chA('c2', { nom: 'Bief', statut: 'termine', aDevis: false, lignes }),
+      chA('c3', { nom: 'Orme', statut: 'encours', aDevis: false, lignes })]
+  }));
+  await ficheB1(t, 'c1');
+  verifier('avec devis', 'Facturer au montant du devis', t.texte('#f-facturer'));
+  await ficheB1(t, 'c2');
+  verifier('sans devis', 'Facturer ce montant', t.texte('#f-facturer'));
+  await ficheB1(t, 'c3');
+  verifierVrai('ni l’aide, avant les travaux', !/devis/.test(etapeB1(t, 3)) && /à facturer en un geste\./.test(etapeB1(t, 3)));
+  verifier('aucune erreur', [], t.erreurs);
+});
+
+/* --------------------------------------------------------------------- */
+scenario('Stock (lot e) : compter le stock — l’écart daté d’aujourd’hui, au coût, sans réécrire l’historique (S3)', async () => {
+  const t = await ouvrir(Object.assign({}, VIDE, {
+    module: 'stock',
+    articles: [{ id: 'a1', nom: 'Gaine', type: 'protection', unite: 'unite', maj: Date.now() },
+      { id: 'a2', nom: 'Tuteur', type: 'protection', unite: 'unite', maj: Date.now() },
+      { id: 'a3', nom: 'Répulsif', type: 'protection', unite: 'unite', maj: Date.now() }],
+    commandes: [{ id: 'k1', num: 'C-1', statut: 'recu', dateCmd: JA(-40), dateLiv: JA(-40), maj: Date.now(),
+      lignes: [{ article: 'a1', qte: 105, prix: 1 }, { article: 'a2', qte: 200, prix: 0.5 }, { article: 'a3', qte: 50, prix: 2 }] }],
+    sorties: [{ id: 'p0', perte: true, statut: 'fini', date: JA(-30), num: '', client: '', chantier: null,
+      debours: false, motif: 'casse', maj: Date.now(), lignes: [{ article: 'a1', qte: 5, prix: 0 }] }]
+  }));
+  await t.pause(300);
+  const FIN = t.w.BCF, C = t.w.BCC, A = t.w.BCUI._etat();
+  const deductible = () => FIN.balanceTva(A.chantiers, A.depenses, FIN.bornes('annee', new Date().getFullYear()), C.tauxLigne).deductible.total;
+  const avant = { p0: JSON.stringify(t.stock('sorties')[0]), commandes: JSON.stringify(t.stock('commandes')),
+    depenses: JSON.stringify(t.stock('depenses')), tva: deductible() };
+  verifier('100 gaines attendues', '100', chiffreStock(t, 'Gaine', 'stock'));
+  t.clic('#st-compter'); await t.pause(300);
+  verifier('la feuille', 'Compter le stock', t.texte('#modale-titre'));
+  verifier('une ligne par produit', ['a1', 'a3', 'a2'], t.$$('[data-cptl]').map(e => e.dataset.cptl));
+  verifier('rien à corriger tant que rien n’est compté', 'Rien à corriger pour l’instant.', t.texte('#cpt-apercu'));
+  /* La frappe ne refait pas la feuille : le champ garde la main. */
+  const champ = t.$('#cpt-a1'); champ.focus();
+  t.saisir('#cpt-a1', '90'); await t.pause(100);
+  verifierVrai('le champ est le même, et garde le clavier', t.$('#cpt-a1') === champ && t.d.activeElement === champ);
+  const jour = t.w.BCUI._etat() && t.texte('#cpt-e-a1');
+  verifierVrai('il en manque 10 : perte datée du jour, au coût : ' + jour,
+    /^Il en manque 10 u : perte datée du .+, ≈ 10 €\.$/.test(jour));
+  t.saisir('#cpt-a2', '205'); await t.pause(100);
+  verifier('5 de plus : récupération au coût moyen, sans dépense',
+    '5 u de plus que prévu : récupération au coût moyen (≈ 2,50 €), sans dépense.', t.texte('#cpt-e-a2'));
+  verifier('la case vide ne dit rien', '', t.texte('#cpt-e-a3'));
+  t.saisir('#cpt-a3', '50'); await t.pause(100);
+  verifier('le compte juste le dit', 'Juste : rien à corriger.', t.texte('#cpt-e-a3'));
+  verifierVrai('le pied fait le compte : ' + t.texte('#cpt-apercu'), /^2 écarts ?− 7,50 €/.test(t.texte('#cpt-apercu')));
+  t.clic('#cpt-ok'); await t.pause(500);
+
+  verifier('on arrive dans Pertes', [true, 'true'],
+    [t.$('#vue-commandes').classList.contains('actif'), t.$('[data-mvt="pertes"]').getAttribute('aria-pressed')]);
+  verifier('les deux écarts y sont, avec l’ancienne perte', 3, t.$$('[data-perte]').length);
+  verifierVrai('« Compter le stock » est proposé dans Pertes', !t.$('#cmd-compter').hidden);
+  const srt = t.stock('sorties'), neuves = srt.slice(1);
+  verifier('l’ancienne perte n’a pas bougé', avant.p0, JSON.stringify(srt[0]));
+  const manque = neuves.filter(x => x.ecart === 'manque')[0], surplus = neuves.filter(x => x.ecart === 'surplus')[0];
+  verifierVrai('deux écarts enregistrés, et seulement deux', neuves.length === 2 && !!manque && !!surplus);
+  verifier('datés d’aujourd’hui', [C.jourCle(Date.now()), C.jourCle(Date.now())], [C.jourCle(manque.date), C.jourCle(surplus.date)]);
+  verifier('le manque est une perte, sans prix', [true, [{ article: 'a1', qte: 10, prix: 0 }]], [manque.perte, manque.lignes]);
+  verifier('qui dit ce qui a été compté', 'Écart d’inventaire : compté 90 u, Sylve en attendait 100 u', manque.motif);
+  verifier('le surplus entre au coût moyen du jour', [{ article: 'a2', qte: 5, prix: 0.5 }], surplus.lignes);
+  verifier('ni commande', avant.commandes, JSON.stringify(t.stock('commandes')));
+  verifier('ni dépense', avant.depenses, JSON.stringify(t.stock('depenses')));
+  verifier('ni TVA déductible', avant.tva, deductible());
+  t.clic('[data-vue="stock2"]'); await t.pause(250);
+  verifier('le stock suit le compte', ['90', '205', '50'], ['Gaine', 'Tuteur', 'Répulsif'].map(n => chiffreStock(t, n, 'stock')));
+  verifier('le surplus n’est pas un achat, et le coût moyen ne bouge pas', ['200', '0,5000', '102,50'],
+    ['achete', 'cout', 'valeur'].map(k => chiffreStock(t, 'Tuteur', k)));
+
+  /* Ouvert depuis la fiche d'un produit, Compter vise ce produit. */
+  t.clic('#stock-table [data-artfiche="a3"]'); await t.pause(300);
+  t.clic('#fa-compter'); await t.pause(300);
+  verifier('la ligne visée, et son champ a la main', ['a3', 'cpt-a3'],
+    [(t.$('.st-cpt-l.vise') || { dataset: {} }).dataset.cptl, t.d.activeElement && t.d.activeElement.id]);
+  /* Enregistrer sans rien taper ne crée rien. */
+  t.clic('#cpt-ok'); await t.pause(300);
+  verifierVrai('rien à corriger, dit', /Rien à corriger/.test(t.texte('#toast')));
+  verifier('aucun écart de plus', 3, t.stock('sorties').length);
+
+  /* Un surplus ne se modifie pas en perte : il se retire, vers la corbeille. */
+  t.w.confirm = () => true;
+  t.clic('[data-vue="commandes"]'); await t.pause(250);
+  t.clic('[data-mvt="pertes"]'); await t.pause(250);
+  verifier('le surplus se retire, le manque se modifie', [true, true],
+    [!!t.$('[data-ecart="surplus"] [data-srtsup]'), !!t.$('[data-ecart="manque"] [data-srtmod]')]);
+  t.clic('[data-ecart="surplus"] [data-srtsup]'); await t.pause(500);
+  verifier('il est parti', 2, t.stock('sorties').length);
+  t.clic('[data-vue="stock2"]'); await t.pause(250);
+  verifier('et le stock revient à 200', '200', chiffreStock(t, 'Tuteur', 'stock'));
+  verifier('aucune erreur', [], t.erreurs);
+});
+
+/* --------------------------------------------------------------------- */
+scenario('Taux (lot e) : Hypothèses et Déclarations essaient, seul Réglages écrit', async () => {
+  const t = await ouvrir(Object.assign({}, VIDE, {
+    module: 'stock', cfg: { tauxCotisations: 25, tauxImpot: 2, abattementVente: 0.71 },
+    articles: [{ id: 'a1', nom: 'Gaine', type: 'protection', unite: 'unite', maj: Date.now() }],
+    commandes: [{ id: 'k1', num: 'C-1', statut: 'recu', dateCmd: JA(-20), dateLiv: JA(-20), maj: Date.now(),
+      lignes: [{ article: 'a1', qte: 100, prix: 1 }] }]
+  }));
+  const revient = async () => { await parMenu(t, 'stock'); t.clic('[data-vue="revient"]'); await t.pause(250); };
+  await revient();
+  t.clic('#rev-hyp'); await t.pause(300);
+  verifier('Hypothèses part des réglages', ['71', '25', '2'], ['#hy-ab', '#hy-cot', '#hy-imp'].map(s => t.$(s).value));
+  verifierVrai('et le dit', /vous les essayez sans les changer/.test(t.texte('#modale-corps')));
+  t.$('#hy-cot').value = '30'; t.$('#hy-ben').value = '15';
+  t.clic('#hy-ok'); await t.pause(300);
+  verifier('le taux n’est pas écrit', [25, 2, 0.71], ['tauxCotisations', 'tauxImpot', 'abattementVente'].map(k => t.stock('cfg')[k]));
+  verifier('le bénéfice souhaité, lui, l’est', 15, t.stock('cfg').cibleBenefice);
+  verifierVrai('le toast le dit au « vous »', /^Essai posé : vos réglages ne changent pas\./.test(t.texte('#toast')));
+  verifier('une ligne d’essai sur Rentabilité', 'CotisationsEssai : 30 % · vos réglages : 25 %', t.texte('[data-hypessai="cot"] span'));
+  verifierVrai('et seulement pour ce qui diffère', t.$$('[data-hypessai]').length === 1);
+  verifier('la rentabilité calcule avec l’essai', 0.3, t.w.BCUI._fiscStock().cotisations);
+  t.clic('#rev-hyp'); await t.pause(300);
+  verifier('rouvert, Hypothèses montre l’essai', '30', t.$('#hy-cot').value);
+  t.clic('#modale-x'); await t.pause(150);
+  /* L'essai dure le temps de l'écran. */
+  await parBarre(t, 'argent');
+  await revient();
+  verifier('revenu, l’essai est effacé', [null, 0.25], [t.$('[data-hypessai]'), t.w.BCUI._fiscStock().cotisations]);
+
+  /* Déclarations : le taux tapé est un essai, le temps de l'onglet. */
+  await parBarre(t, 'argent');
+  t.clic('[data-vue="analyses"]'); await t.pause(250);
+  t.clic('[data-ana="declarations"]'); await t.pause(250);
+  t.choisir('#decl-cot', '30'); await t.pause(250);
+  verifier('Déclarations n’écrit pas le taux', 25, t.stock('cfg').tauxCotisations);
+  verifier('mais calcule avec, et le dit', ['30', 'CotisationsEssai : 30 % · vos réglages : 25 %'],
+    [t.$('#decl-cot').value, t.texte('[data-declessai="cot"] span')]);
+  t.clic('[data-ana="ensemble"]'); await t.pause(200);
+  t.clic('[data-ana="declarations"]'); await t.pause(200);
+  verifier('quitter l’onglet efface l’essai', ['25', null], [t.$('#decl-cot').value, t.$('[data-declessai]')]);
   await parMenu(t, 'reglages');
-  verifier('Réglages ▸ Financier aussi', ['30', '2'], [String(t.$('#r-cot').value), String(t.$('#r-imp').value)]);
+  verifier('Réglages ▸ Financier n’a pas bougé', '25', String(t.$('#r-cot').value));
+  verifier('aucune erreur', [], t.erreurs);
+});
+
+/* --------------------------------------------------------------------- */
+scenario('Réglages ▸ Financier : chaque case n’écrit que sa valeur, et se remplit à l’ouverture (lot e)', async () => {
+  /* Le défaut : une seule fonction relisait les cinq cases, remplies au
+     démarrage seulement ; un taux changé ailleurs (une sauvegarde restaurée)
+     était réécrit par la case restée sur l'ancien. Les deux gardes s'éprouvent
+     chacune seule. */
+  const t = await ouvrir(Object.assign({}, VIDE, { cfg: { tauxCotisations: 25, tauxImpot: 2 } }));
+  await parMenu(t, 'reglages');
+  verifier('la case part du réglage', '25', String(t.$('#r-cot').value));
+  t.w.BCUI._etat().cfg.tauxCotisations = 30;
+  t.choisir('#r-imp', '3'); await t.pause(300);
+  verifier('changer l’impôt ne réécrit pas les cotisations', [30, 3], [t.stock('cfg').tauxCotisations, t.stock('cfg').tauxImpot]);
+  t.w.BCUI._etat().cfg.tauxCotisations = 31;
+  await parBarre(t, 'argent');
+  await parMenu(t, 'reglages');
+  verifier('rouvert, Réglages montre le taux du moment', '31', String(t.$('#r-cot').value));
   verifier('aucune erreur', [], t.erreurs);
 });
 

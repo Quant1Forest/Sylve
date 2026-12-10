@@ -253,13 +253,35 @@ Hypothèses de la rentabilité. Tranché le 11/11 : ce qu’on y change (les deu
 taux, et « Appliqués sur ») vit dans `A.essaiSim`, n’est écrit nulle part, et
 s’efface en quittant l’écran (`aller()`, et le changement de pastille
 d’Année). Chaque écart avec les réglages a sa ligne — « Essai : 30 % · vos
-réglages : 25 % » — et son bouton « Garder ce taux » (`garderEssaiSimulation`),
-seul geste qui écrit. Sans essai, le calcul lit `A.cfg` tel quel.
+réglages : 25 % ». Sans essai, le calcul lit `A.cfg` tel quel.
 
-Réglages ▸ Financier, Déclarations et les Hypothèses écrivent toujours le
-même réglage, comme avant. **Réglages ▸ Financier ne remplit ses cases qu’au
-démarrage** (`renderReglagesAlertes`) : « Garder ce taux » les rafraîchit,
-Déclarations et les Hypothèses ne le font pas — voir le rapport du lot d2.
+### Un taux ne change que depuis Réglages (lot e)
+
+Sa règle, le 10/12 : « mes réglages doivent se changer uniquement depuis mes
+réglages ». Le bouton « Garder ce taux » du lot d2 est retiré, et trois écrans
+essaient au lieu d’écrire, par les mêmes fonctions (`analyses.js`) :
+`etatEssai(e)` rend les taux retenus (l’essai, sinon `A.cfg`), `poserEssai`
+ne garde que ce qui diffère des réglages, `htmlEssais` écrit les lignes
+« Essai : … · vos réglages : … » et le lien vers Réglages ▸ Financier.
+
+- Année ▸ Vue d’ensemble : `A.essaiSim` (cotisations, impôt, base).
+- Année ▸ Déclarations : `A.essaiDecl` (taux et base des cotisations),
+  effacé en quittant l’onglet ou l’écran. Les tranches de l’impôt et le
+  versement libératoire s’y écrivent encore : ils n’ont pas d’autre place.
+- Stock ▸ Rentabilité ▸ Hypothèses : `A.essaiHyp` (abattement, cotisations,
+  impôt), lu par `fiscStock()`, effacé en quittant Rentabilité. La CFE par
+  unité, le bénéfice et la marge souhaités restent des réglages de l’écran.
+
+Réglages ▸ Financier gagne « Cotisations appliquées sur » (`#r-base`,
+`baseCotisations`). Chacune de ses cases n’écrit que sa valeur (`ECRIT_FISC`,
+`achats-entreprise.js`), et `aller('reglages')` les remplit à chaque ouverture :
+avant, une seule fonction relisait les cinq cases remplies au démarrage, et
+une case restée sur l’ancien taux réécrivait celui qu’une sauvegarde
+restaurée venait de poser.
+
+Plus tard, pas dans ce lot : quand il saisira ses cotisations réelles, Sylve
+calculera le taux et lui proposera de le changer — ce sera le seul autre
+moment où le taux bouge.
 
 ### Le débours hors des barres
 

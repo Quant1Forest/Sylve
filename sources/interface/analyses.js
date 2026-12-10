@@ -198,21 +198,58 @@ function htmlAbattements(ca) {
     '<p class="ag-petit">Abattements du micro-BIC. Ce calcul prépare la déclaration, il ne la remplace pas.</p>';
 }
 
-/* Le simulateur est un essai (lot d2, tranché le 11/11). Il écrivait le
-   réglage partagé : essayer 30 % ici changeait Réglages ▸ Financier,
-   Déclarations et les Hypothèses du stock. Ce qu'on y tape ne sert plus qu'à
-   lui, le temps de l'écran (A.essaiSim, effacé en le quittant) ; « Garder »
-   est le seul geste qui écrit. */
-function etatSimulation() {
-  var c = A.cfg || {}, e = A.essaiSim;
-  var regle = { cot: FIN.nb(c.tauxCotisations), imp: FIN.nb(c.tauxImpot),
-    base: c.baseCotisations === 'brut' ? 'brut' : 'abattu' };
-  return { regle: regle, cot: e ? e.cot : regle.cot, imp: e ? e.imp : regle.imp, base: e ? e.base : regle.base };
+/* Les taux ne changent que depuis Réglages (règle du 10/12) : « mes réglages
+   doivent se changer uniquement depuis mes réglages ». Le simulateur d'Année
+   (lot d2), les cases de cotisations de Déclarations et les Hypothèses de la
+   Rentabilité du Stock (lot e) sont donc des essais, tous du même moule. Un
+   essai part des réglages ; ce qu'on y tape ne sert qu'à l'écran où on le
+   tape, le temps de l'écran (effacé par aller() en le quittant) ; une ligne
+   dit ce qui diffère des réglages, et aucun bouton ne les écrit. */
+function reglesTaux() {
+  var c = A.cfg || {};
+  return { cot: FIN.nb(c.tauxCotisations), imp: FIN.nb(c.tauxImpot),
+    base: c.baseCotisations === 'brut' ? 'brut' : 'abattu',
+    ab: FIN.arr((c.abattementVente != null ? FIN.nb(c.abattementVente) : 0.71) * 100, 4) };
 }
-function ecartsSimulation() {
-  var s = etatSimulation();
-  return ['cot', 'imp', 'base'].filter(function (k) { return s[k] !== s.regle[k]; });
+function etatEssai(e) {
+  var r = reglesTaux(), s = { regle: r };
+  Object.keys(r).forEach(function (k) { s[k] = e && e[k] != null ? e[k] : r[k]; });
+  return s;
 }
+function ecartsEssai(e, cles) {
+  var s = etatEssai(e);
+  return cles.filter(function (k) { return s[k] !== s.regle[k]; });
+}
+/* Ce qu'on tape devient l'essai ; ce qui redevient égal aux réglages en sort. */
+function poserEssai(valeurs, cles) {
+  var e = {};
+  cles.forEach(function (k) {
+    e[k] = k === 'base' ? (valeurs.base === 'brut' ? 'brut' : 'abattu') : FIN.nb(valeurs[k]);
+  });
+  return ecartsEssai(e, cles).length ? e : null;
+}
+var NOMS_ESSAI = { cot: 'Cotisations', imp: 'Impôt', base: 'Appliqués sur', ab: 'Abattement vente' };
+function motTauxSim(v) { return v ? String(v).replace('.', ',') + ' %' : 'aucun taux'; }
+function motBaseSim(b) { return b === 'brut' ? 'le chiffre d’affaires brut' : 'le montant après abattement'; }
+/* « attr » nomme les lignes de chaque écran : data-simessai (Année),
+   data-declessai (Déclarations), data-hypessai (Rentabilité). */
+function htmlEssais(e, cles, attr) {
+  var s = etatEssai(e), ecarts = ecartsEssai(e, cles);
+  if (!ecarts.length) return '';
+  return '<div class="sim-essais">' + ecarts.map(function (k) {
+    var mot = k === 'base' ? motBaseSim : motTauxSim;
+    return '<div class="sim-essai" ' + attr + '="' + k + '"><span><small>' + NOMS_ESSAI[k] + '</small>' +
+      '<b>Essai : ' + esc(mot(s[k])) + '</b> · vos réglages : ' + esc(mot(s.regle[k])) + '</span></div>';
+  }).join('') +
+    '<p class="muted">Un essai ne change rien à vos réglages : il s’efface quand vous quittez cet écran. ' +
+    'Vos taux se changent dans <button type="button" class="lien-regl" data-versregl="fin">Réglages ▸ Financier</button>.</p></div>';
+}
+
+/* Le simulateur de Vue d'ensemble (lot d2). Il écrivait le réglage
+   partagé ; son « Garder ce taux » est parti le 10/12 avec la règle. */
+var CLES_SIM = ['cot', 'imp', 'base'];
+function etatSimulation() { return etatEssai(A.essaiSim); }
+function ecartsSimulation() { return ecartsEssai(A.essaiSim, CLES_SIM); }
 /* Sans essai, le calcul lit les réglages tels quels : aucun chiffre ne bouge
    pour qui ne touche à rien. */
 function cfgSimulation() {
@@ -224,49 +261,21 @@ function cfgSimulation() {
   if (s.base !== s.regle.base) { c.baseCotisations = s.base; c.baseImpot = s.base; }
   return c;
 }
-function motTauxSim(v) { return v ? String(v).replace('.', ',') + ' %' : 'aucun taux'; }
-function motBaseSim(b) { return b === 'brut' ? 'le chiffre d’affaires brut' : 'le montant après abattement'; }
 function essayerSimulation(cot, imp, base) {
-  A.essaiSim = { cot: FIN.nb(cot), imp: FIN.nb(imp), base: base === 'brut' ? 'brut' : 'abattu' };
-  if (!ecartsSimulation().length) A.essaiSim = null;
+  A.essaiSim = poserEssai({ cot: cot, imp: imp, base: base }, CLES_SIM);
   renderAnalyses();
-}
-function garderEssaiSimulation(k) {
-  var s = etatSimulation(), dit;
-  if (k === 'cot') {
-    A.cfg.tauxCotisations = s.cot || null;
-    dit = 'C’est gardé : vos réglages disent maintenant ' + motTauxSim(s.cot) + ' de cotisations.';
-  } else if (k === 'imp') {
-    A.cfg.tauxImpot = s.imp || null;
-    dit = 'C’est gardé : vos réglages disent maintenant ' + motTauxSim(s.imp) + ' d’impôt.';
-  } else if (k === 'base') {
-    A.cfg.baseCotisations = s.base;
-    A.cfg.baseImpot = s.base;
-    dit = 'C’est gardé : vos réglages appliquent maintenant les taux sur ' + motBaseSim(s.base) + '.';
-  } else { return; }
-  if (!ecartsSimulation().length) A.essaiSim = null;
-  sauverCfg();
-  /* Réglages ▸ Financier ne remplit ses cases qu'au démarrage : sans ceci
-     il montrerait encore l'ancien taux, et le réécrirait au premier
-     changement d'une case voisine. */
-  renderReglagesAlertes();
-  renderAnalyses();
-  toast(dit);
 }
 function htmlEssaisSimulation() {
-  var s = etatSimulation(), ecarts = ecartsSimulation();
-  if (!ecarts.length) return '';
-  var NOMS = { cot: 'Cotisations', imp: 'Impôt', base: 'Appliqués sur' };
-  return '<div class="sim-essais" id="sim-essais">' + ecarts.map(function (k) {
-    var mot = k === 'base' ? motBaseSim : motTauxSim;
-    return '<div class="sim-essai" data-simessai="' + k + '"><span><small>' + NOMS[k] + '</small>' +
-      '<b>Essai : ' + esc(mot(s[k])) + '</b> · vos réglages : ' + esc(mot(s.regle[k])) + '</span>' +
-      '<button type="button" class="btn-min" data-simgarder="' + k + '">' +
-      (k === 'base' ? 'Garder ce choix' : 'Garder ce taux') + '</button></div>';
-  }).join('') +
-    '<p class="muted">Un essai ne change rien à vos réglages : il s’efface quand vous quittez cet écran.</p></div>';
+  var h = htmlEssais(A.essaiSim, CLES_SIM, 'data-simessai');
+  return h ? h.replace('<div class="sim-essais">', '<div class="sim-essais" id="sim-essais">') : '';
 }
 
+/* Les cases de cotisations de Déclarations (lot e) : le taux et sa base. */
+var CLES_DECL = ['cot', 'base'];
+function essayerDeclaration(cot, base) {
+  A.essaiDecl = poserEssai({ cot: cot, base: base }, CLES_DECL);
+  renderAnalyses();
+}
 function htmlSimulation(sim) {
   var pose = sim.tauxCotisations || sim.tauxImpot;
   var s = etatSimulation();
@@ -360,12 +369,15 @@ function htmlDeclarations() {
     'ce n’est pas une charge, vous la reversez ou vous la récupérez.</p></div>';
 
   var caAn = FIN.chiffreAffaires(A.chantiers, bAn);
-  var tCot = FIN.nb(A.cfg.tauxCotisations);
+  /* Les cases de cotisations sont un essai (lot e) : un taux ne change que
+     depuis Réglages, règle posée par l'utilisateur. */
+  var ess = etatEssai(A.essaiDecl);
+  var tCot = ess.cot;
   /* La base était figée sur l'après-abattement, alors que simulation() la
      laisse choisir depuis toujours. Un taux de cotisation s'applique tantôt au
      brut, tantôt à la base abattue selon le régime : cacher laquelle est
      retenue, c'est lui faire lire un nombre dont il ignore l'assiette. */
-  var brut = A.cfg.baseCotisations === 'brut';
+  var brut = ess.base === 'brut';
   var baseCot = brut ? caAn.total : caAn.totalApres;
   var imp = FIN.impotEstime(caAn.totalApres, A.cfg);
   var cot = FIN.arr(baseCot * tCot / 100, 2);
@@ -402,6 +414,7 @@ function htmlDeclarations() {
     '<div class="champ"><label class="eyebrow" for="decl-t2">Taux au-delà (%)</label>' +
     '<input type="text" id="decl-t2" inputmode="decimal" value="' + virg(imp.t2) + '"></div>' +
     '</div>' +
+    htmlEssais(A.essaiDecl, CLES_DECL, 'data-declessai') +
     '<label class="ligne-check" style="display:flex;align-items:center;gap:8px;font-size:13.5px;' +
     'margin:4px 0 8px"><input type="checkbox" id="decl-vl"' + (vlCoche ? ' checked' : '') + '> ' +
     'Versement libératoire</label>' +

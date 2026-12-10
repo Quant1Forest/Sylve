@@ -358,6 +358,10 @@ function majChantier(c, champs, message) {
   return sauverChantiers().then(function () {
     fermerModale(); renderFiche(); renderCarnet(); renderCalendrier();
     renderRendements(); renderFinances(); renderAccueil();
+    /* Une sortie rattachée suit le statut du chantier (S1, lot e) : sans
+       refaire l'index, le stock montrait encore réservé ce qui était sorti
+       à « Travaux terminés ». */
+    if (avant !== c.statut) majStock();
     if (message) toast(message);
   });
 }

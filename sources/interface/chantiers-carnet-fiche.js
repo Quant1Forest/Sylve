@@ -960,14 +960,16 @@ function corpsFacture(c) {
       '<button class="btn-min" data-ffech="45">+ 45 jours</button>' +
       '<button class="btn-min" data-ffech="60">+ 60 jours</button></div>' +
       '<button class="btn primaire plein" id="f-facturer">' +
-      (modifiees ? 'Facturer au montant des lignes' : 'Facturer au montant du devis') + '</button>' +
+      /* Un chantier sans devis n'a pas de « montant du devis » à reprendre (10/12). */
+      (modifiees ? 'Facturer au montant des lignes' : C.aDevis(c) ? 'Facturer au montant du devis' : 'Facturer ce montant') + '</button>' +
       (C.aDevis(c) && !c.devisFige
         ? '<button class="lien" id="f-modlignes">Le montant change ? Modifier les lignes</button>' : '') +
       '<button class="lien" id="f-facture">Toute la facture (échéance, paiement) ✎</button>';
   } else {
     var ttc = C.ttcChantier(c);
     h += '<p class="fi-aide">' + (ttc ? 'Quand les travaux seront terminés : ' + eur(ttc) +
-      ' TTC prévus, à facturer en un geste au montant du devis.' : 'Après le devis et les travaux.') + '</p>' +
+      ' TTC prévus, à facturer en un geste' + (C.aDevis(c) ? ' au montant du devis.' : '.')
+      : (C.aDevis(c) ? 'Après le devis et les travaux.' : 'Après les travaux.')) + '</p>' +
       '<button class="lien" id="f-facture">Saisir la facture</button>';
   }
   if (lignesDeFacture(c)) h += blocLignes(c, 'Ce qui est facturé') + comparaisonDevis(c);
