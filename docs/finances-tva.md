@@ -305,3 +305,19 @@ du grand chiffre d’Argent ▸ Mois. Elles ne nourrissent que des barres (Mois,
 Année ▸ Vue d’ensemble, Année ▸ Recettes), le « total à fin <mois> » et
 « Plus haut mois ». `lignesFacturees`, que lisent la TVA et les répartitions,
 n’est pas touchée : la TVA facturée porte toujours sur le débours.
+
+## Brut et après abattement, mois par mois (4.99.0)
+
+Il déclare chaque trimestre à la MSA, tantôt sur le brut, tantôt sur le
+montant après abattement, et veut recopier sans calculer (10/12). Argent ▸
+Mois montre donc, sous le grand chiffre, une grille prestation · vente ·
+total, brut puis après abattement (`lignesAbattement`, `finances.js`) ; la
+ligne du trimestre devient la carte « Trimestre pour la MSA » (`htmlMsa`),
+chaque mois en détail puis le trimestre, qui est la somme des mois montrés.
+
+Les taux sont ceux de `FIN.chiffreAffaires` (50 % prestation, 71 % vente),
+les mêmes qu’Année ▸ Déclarations et Abattements. Le réglage « Abattement
+vente » de Réglages ▸ Financier ne sert qu’aux prix conseillés du stock et
+au simulateur : s’il le change, Mois et Déclarations n’en tiennent pas
+compte. Dans les tests : `data-mo="vente-apres"`, `data-msa="<mois>-total"`,
+`data-msa="t-total"` pour le trimestre.

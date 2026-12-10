@@ -831,6 +831,18 @@ small.ag-petit{margin:0}
 .ag-leg{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:13px;margin-top:8px}
 .ag-leg span{display:inline-flex;align-items:center;gap:6px}
 .ag-leg i{width:10px;height:10px;border-radius:3px;display:inline-block}
+/* Brut et après abattement (4.99) : trois colonnes, les montants alignés
+   d'une ligne à l'autre pour se recopier ; le nom passe à la ligne avant
+   qu'un montant ne se coupe. */
+.ag-abat{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 12px;align-items:baseline;font-size:13.5px;margin-top:10px}
+.ag-abat .num{white-space:nowrap;text-align:right}
+.ag-abh{font-size:11px;line-height:1.2;color:var(--gris);text-align:right}
+.ag-abn{min-width:0}
+.ag-abn i{width:10px;height:10px;border-radius:3px;display:inline-block;margin-right:6px}
+.ag-abn small{display:block;font-size:11px;color:var(--gris)}
+.ag-abat .tot{font-weight:700;border-top:1px solid var(--trait);padding-top:6px}
+.ag-abm{grid-column:1/-1;font-weight:700;margin-top:8px}
+.ag-abm small{font-weight:400;color:var(--gris)}
 .ag-entete{display:flex;justify-content:space-between;gap:4px 10px;align-items:baseline;flex-wrap:wrap;margin:0 0 8px}
 .ag-entete h2{margin:0;font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--gris)}
 .ag-dit{font-weight:400;letter-spacing:0;text-transform:none}

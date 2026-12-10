@@ -12105,25 +12105,68 @@ scenario('Argent ▸ Mois : la ligne MSA suit le trimestre du mois affiché, pas
   const t = await ouvrir(grainesD1());
   const FIN = t.w.BCF, eur = v => d1Eur(t, v);
   await parBarre(t, 'argent');
+  /* Depuis la 4.99, la ligne est une carte : chaque mois du trimestre en
+     prestation, vente et total, brut puis après abattement, pour recopier la
+     déclaration. */
+  const msa = k => sansBlancs(t.texte('#mo-msa [data-msa="' + k + '"]') || '');
+  const six = p => ['prestation', 'prestation-apres', 'vente', 'vente-apres', 'total', 'total-apres'].map(k => msa(p + k));
+  /* Le mois en cours, à la main : 1000 × 1,15 + 2 × 812,35 de prestation,
+     moitié après abattement ; 100 × 0,85 de vente, 29 % après ; le débours
+     de 37,50 n'y est pas. */
+  verifier('le mois en cours, brut et après abattement, à la main',
+    [eur(2774.7), eur(1387.35), eur(85), eur(24.65), eur(2859.7), eur(1412)].map(sansBlancs), six(D1_MO + '-'));
   /* Sur le mois en cours : les mois passés du trimestre chiffrés, ceux à
-     venir dits « à venir ». */
+     venir dits « à venir », sans montant. */
   const q = Math.floor(D1_MO / 3) * 3, now = Date.now();
   let tot = 0;
-  const parts = [q, q + 1, q + 2].map(i => {
-    if (new Date(D1_AN, i, 1).getTime() > now) return D1_COURTS[i] + ' à venir';
+  [q, q + 1, q + 2].forEach(i => {
+    const titre = sansBlancs(t.texte('#mo-msa [data-msa="' + i + '"]') || '');
+    if (new Date(D1_AN, i, 1).getTime() > now) {
+      verifier(D1_MOIS[i] + ' : à venir, sans montant', [sansBlancs(D1_MOIS[i] + ' à venir').toLowerCase(), ''],
+        [titre.toLowerCase(), msa(i + '-total')]);
+      return;
+    }
     const v = FIN.chiffreAffaires(t.stock('chantiers'), FIN.bornes('mois', D1_AN, i)).total;
-    tot += v; return D1_COURTS[i] + ' ' + eur(v);
+    tot += v;
+    verifier(D1_MOIS[i] + ' : le facturé du mois', sansBlancs(eur(v)), msa(i + '-total'));
   });
-  verifier('le trimestre du mois en cours', sansBlancs('Trimestre (MSA) : ' + parts.join(' · ') + ' · total ' + eur(tot)),
-    sansBlancs(t.texte('#mo-msa')));
+  verifier('le total du trimestre', sansBlancs(eur(tot)), msa('t-total'));
   verifierVrai('un mois à venir est dit « à venir », jamais 0 €', q + 2 === D1_MO || /à venir/.test(t.texte('#mo-msa')));
+  verifierVrai('les abattements se disent', /abattement 50\s%/.test(t.texte('#mo-msa')) && /abattement 71\s%/.test(t.texte('#mo-msa')));
   /* En janvier, il déclare octobre-décembre en allant sur décembre : le
-     trimestre de l'an dernier, à la main. */
+     trimestre de l'an dernier, à la main — que de la prestation. */
   for (let i = 0; i <= D1_MO; i++) { t.clic('#mo-prec'); await t.pause(120); }
   verifier('on est sur décembre de l’an dernier', 'décembre ' + (D1_AN - 1), t.texte('#mo-titre').toLowerCase());
-  verifier('octobre, novembre, décembre, à la main',
-    sansBlancs('Trimestre (MSA) : oct. 1 000,10 € · nov. 2 000,20 € · déc. 3 000,30 € · total 6 000,60 €'),
-    sansBlancs(t.texte('#mo-msa')));
+  verifier('octobre, à la main', ['1 000,10 €', '500,05 €', '0 €', '0 €', '1 000,10 €', '500,05 €'].map(sansBlancs), six('9-'));
+  verifier('novembre, à la main', ['2 000,20 €', '1 000,10 €', '0 €', '0 €', '2 000,20 €', '1 000,10 €'].map(sansBlancs), six('10-'));
+  verifier('décembre, à la main', ['3 000,30 €', '1 500,15 €', '0 €', '0 €', '3 000,30 €', '1 500,15 €'].map(sansBlancs), six('11-'));
+  verifier('le trimestre, à la main', ['6 000,60 €', '3 000,30 €', '0 €', '0 €', '6 000,60 €', '3 000,30 €'].map(sansBlancs), six('t-'));
+  verifier('dans l’ordre : octobre, novembre, décembre, puis le trimestre', ['Octobre', 'Novembre', 'Décembre', 'Trimestre'],
+    t.$$('#mo-msa .ag-abm').map(e => e.textContent.trim()));
+  verifier('aucune erreur', [], t.erreurs);
+});
+
+/* --------------------------------------------------------------------- */
+scenario('Argent ▸ Mois : prestation et vente, brutes et après abattement, au centime d’Année ▸ Déclarations', async () => {
+  const t = await ouvrir(grainesD1());
+  const FIN = t.w.BCF, eur = v => d1Eur(t, v);
+  await parBarre(t, 'argent');
+  /* À la main, comme la carte MSA ; puis la même chose que la déclaration
+     d'Année sur ce mois : deux écrans, une seule réponse pour une case. */
+  verifier('brut et après abattement, à la main',
+    [eur(2774.7), eur(1387.35), eur(85), eur(24.65), eur(2859.7), eur(1412)].map(sansBlancs),
+    ['prestation', 'prestation-apres', 'vente', 'vente-apres', 'total', 'total-apres'].map(k => d1Mo(t, k)));
+  verifier('le total brut est le grand chiffre', d1Mo(t, 'ca'), d1Mo(t, 'total'));
+  const ca = FIN.chiffreAffaires(t.stock('chantiers'), FIN.bornes('mois', D1_AN, D1_MO));
+  verifier('les mêmes que le calcul de Déclarations', [ca.prestationApres, ca.venteApres, ca.totalApres].map(v => sansBlancs(eur(v))),
+    [d1Mo(t, 'prestation-apres'), d1Mo(t, 'vente-apres'), d1Mo(t, 'total-apres')]);
+  t.clic('[data-vue="analyses"]'); await t.pause(250);
+  t.choisir('#an-type', 'mois'); await t.pause(150);
+  t.choisir('#an-indice', String(D1_MO)); await t.pause(150);
+  t.clic('[data-ana="declarations"]'); await t.pause(250);
+  const decl = sansBlancs(t.texte('#vue-analyses') || '');
+  verifierVrai('Déclarations montre les mêmes montants après abattement',
+    [1387.35, 24.65].every(v => decl.indexOf(sansBlancs(eur(v))) >= 0));
   verifier('aucune erreur', [], t.erreurs);
 });
 
@@ -12315,7 +12358,7 @@ scenario('Inventaire d1 : chaque bloc de Finances a sa place, au centime', async
       return bouge !== t.texte('#mo-titre') && memePeriode && partage && t.$('#fi-type').value === 'annee'; },
     'd1-ca': async () => { await vers(); const ca = FIN.chiffreAffaires(ch(), bM);
       return d1Mo(t, 'ca') === sb(eur(ca.total)) && d1Mo(t, 'prestation') === sb(eur(ca.prestation)) &&
-        d1Mo(t, 'vente') === sb(eur(ca.vente)) && t.$$('#mo-histo rect[data-mois]').length > 0 && /Trimestre \(MSA\)/.test(t.texte('#mo-msa')); },
+        d1Mo(t, 'vente') === sb(eur(ca.vente)) && t.$$('#mo-histo rect[data-mois]').length > 0 && /Trimestre pour la MSA/.test(t.texte('#mo-msa')); },
     'd1-paye': async () => { await vers(); const ca = FIN.chiffreAffaires(ch(), bM);
       return d1Mo(t, 'paye') === sb(eur(ca.encaisse)) && d1Mo(t, 'attente') === sb(eur(ca.aEncaisser)); },
     'd1-ajour': async () => { await vers(); const tt = C.totaux(ch(), t.stock('cfg') || {});
@@ -13123,7 +13166,7 @@ scenario('Argent ▸ Mois : le débours ne compte plus dans les barres, dans Moi
   verifier('Mois : le grand chiffre, hors débours', sansBlancs(eur(2000)), d1Mo(t, 'ca'));
   verifier('Mois : la barre du mois vaut le grand chiffre', [dit(2000)], titres('#mo-histo').map(x => x.toLowerCase()));
   verifier('Mois : le total à fin de mois est la somme des barres', sansBlancs(eur(2000)), d1Mo(t, 'cumul'));
-  verifierVrai('Mois : la ligne MSA n’a pas bougé', sansBlancs(t.texte('#mo-msa')).indexOf(sansBlancs('total ' + eur(2000))) >= 0);
+  verifier('Mois : la ligne MSA n’a pas bougé', sansBlancs(eur(2000)), sansBlancs(t.texte('#mo-msa [data-msa="t-total"]') || ''));
   verifierVrai('Mois : le débours reste dit à part', /Hors débours \(300 €\)/.test(insecables(t.texte('#mo-ca'))));
   /* La TVA, elle, porte toujours sur tout ce qui est facturé. */
   verifier('la TVA facturée n’a pas bougé : 20 % de 2 300', 460, FIN.balanceTva(t.stock('chantiers'), [], bM, C.tauxLigne).collectee.total);

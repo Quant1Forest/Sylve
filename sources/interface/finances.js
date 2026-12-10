@@ -72,7 +72,7 @@ function renderFinances() {
     var m = moisArgent(), b = FIN.bornes('mois', m.annee, m.indice);
     if ($('#mo-titre')) $('#mo-titre').textContent = majuscule(MOIS_NOMS[m.indice]) + ' ' + m.annee;
     var ca = FIN.chiffreAffaires(A.chantiers, b);
-    z.innerHTML = htmlCaMois(ca) + htmlHistoMois(m) + carteTva('TVA du mois', b, 'mo-tva', false) +
+    z.innerHTML = htmlCaMois(ca) + htmlHistoMois(m) + htmlMsa(m) + carteTva('TVA du mois', b, 'mo-tva', false) +
       htmlDepensesMois(b) + htmlFacturesMois(ca, m) + htmlAJour() + htmlPlusLoin(b);
   }
   /* La TVA était une carte du Bilan : partout où le Bilan se refaisait, elle
@@ -87,9 +87,7 @@ function htmlCaMois(ca) {
     (ca.total
       ? '<div class="ag-empile"><i class="ag-presta" style="width:' + pc(ca.prestation) + '%"></i>' +
         '<i class="ag-vente" style="width:' + pc(ca.vente) + '%"></i></div>' +
-        '<div class="ag-leg"><span><i class="ag-presta"></i>Prestation <b class="num" data-mo="prestation">' +
-        eur(ca.prestation) + '</b></span><span><i class="ag-vente"></i>Vente <b class="num" data-mo="vente">' +
-        eur(ca.vente) + '</b></span></div>'
+        '<div class="ag-abat" data-abat="mois">' + enteteAbattement() + lignesAbattement(ca, 'mo', '') + '</div>'
       : '<p class="ag-petit">Aucune facture datée de ce mois.</p>') +
     (ca.debours ? '<p class="ag-petit">Hors débours (<span class="num">' + eur(ca.debours) +
       '</span>), qui traverse le compte sans être une recette.</p>' : '') +
@@ -104,8 +102,7 @@ function htmlHistoMois(m) {
   for (var i = 0; i <= m.indice; i++) cumul += v[i];
   return '<div class="carte" id="mo-histo"><div class="ag-entete"><h2>' + m.annee + ', mois par mois</h2>' +
     '<small class="ag-petit"><b class="num" data-mo="cumul">' + eur(C.arr(cumul, 2)) + '</b> à fin ' +
-    MOIS_COURTS[m.indice] + '</small></div>' + histoArgent(v, m.indice) +
-    '<p class="ag-petit" id="mo-msa">' + ligneMsa(m) + '</p></div>';
+    MOIS_COURTS[m.indice] + '</small></div>' + histoArgent(v, m.indice) + '</div>';
 }
 /* Le dessin de la maquette V2 : le mois affiché en plein, les autres pâles,
    son montant au-dessus. Trois lettres par mois, comme les analyses. */
@@ -136,19 +133,44 @@ function histoArgent(v, cur) {
   }
   return s + '</svg>';
 }
+/* Brut et après abattement côte à côte : selon la case, la déclaration
+   demande l'un ou l'autre, et l'utilisateur recopie (demande du 10/12). Les
+   taux sont ceux que FIN.chiffreAffaires applique, les mêmes qu'Année ▸
+   Déclarations : deux écrans ne donnent pas deux chiffres pour une case. */
+function enteteAbattement() {
+  return '<span></span><span class="ag-abh">Brut</span><span class="ag-abh">Après<br>abattement</span>';
+}
+function lignesAbattement(ca, attr, pre) {
+  var taux = function (n) { return 'abattement ' + E.fmt(FIN.abattementDe(n) * 100, 0) + '\u00a0%'; };
+  var cel = function (k, v, tot) {
+    return '<b class="num' + (tot ? ' tot' : '') + '" data-' + attr + '="' + pre + k + '">' + eur(v) + '</b>';
+  };
+  return '<span class="ag-abn"><i class="ag-presta"></i>Prestation<small>' + taux('prestation') + '</small></span>' +
+    cel('prestation', ca.prestation) + cel('prestation-apres', ca.prestationApres) +
+    '<span class="ag-abn"><i class="ag-vente"></i>Vente<small>' + taux('vente') + '</small></span>' +
+    cel('vente', ca.vente) + cel('vente-apres', ca.venteApres) +
+    '<span class="ag-abn tot">Total</span>' + cel('total', ca.total, 1) + cel('total-apres', ca.totalApres, 1);
+}
 /* Le trimestre civil du mois affiché, pas celui d'aujourd'hui : en janvier,
    on déclare octobre-décembre en allant sur décembre. Même base que la
-   déclaration d'Année ▸ Déclarations : le facturé, hors débours. */
-function ligneMsa(m) {
-  var q = Math.floor(m.indice / 3) * 3, now = Date.now(), tot = 0, parts = [];
+   déclaration d'Année ▸ Déclarations : le facturé, hors débours. Le total
+   du trimestre est la somme des mois montrés, pour qu'il retombe sur ce
+   qu'on recopie ligne à ligne. */
+function htmlMsa(m) {
+  var q = Math.floor(m.indice / 3) * 3, now = Date.now(), corps = '';
+  var tot = { prestation: 0, vente: 0, total: 0, prestationApres: 0, venteApres: 0, totalApres: 0 };
   for (var i = q; i < q + 3; i++) {
-    var b = FIN.bornes('mois', m.annee, i);
-    if (b.debut > now) { parts.push(MOIS_COURTS[i] + ' à venir'); continue; }
-    var v = FIN.chiffreAffaires(A.chantiers, b).total;
-    tot += v;
-    parts.push(MOIS_COURTS[i] + ' ' + eur(v));
+    var b = FIN.bornes('mois', m.annee, i), nom = majuscule(MOIS_NOMS[i]);
+    if (b.debut > now) { corps += '<span class="ag-abm" data-msa="' + i + '">' + nom + ' <small>à venir</small></span>'; continue; }
+    var ca = FIN.chiffreAffaires(A.chantiers, b);
+    Object.keys(tot).forEach(function (k) { tot[k] = C.arr(tot[k] + ca[k], 2); });
+    corps += '<span class="ag-abm" data-msa="' + i + '">' + nom + '</span>' + lignesAbattement(ca, 'msa', i + '-');
   }
-  return 'Trimestre (MSA) : ' + parts.join(' · ') + ' · total ' + eur(C.arr(tot, 2));
+  return '<div class="carte" id="mo-msa"><div class="ag-entete"><h2>Trimestre pour la MSA</h2>' +
+    '<small class="ag-petit">' + MOIS_COURTS[q] + ' – ' + MOIS_COURTS[q + 2] + ' ' + m.annee + '</small></div>' +
+    '<p class="ag-petit ag-avant">Le facturé hors débours, mois par mois : brut, puis après abattement.</p>' +
+    '<div class="ag-abat">' + enteteAbattement() + corps +
+    '<span class="ag-abm">Trimestre</span>' + lignesAbattement(tot, 'msa', 't-') + '</div></div>';
 }
 /* La TVA en lignes alignées (maquette V2) : taux, base, montant ; puis ce
    qui est facturé, ce qui se déduit, et le solde. Mois l'emploie sur son

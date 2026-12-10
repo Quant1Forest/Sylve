@@ -253,7 +253,7 @@ n'est retiré.
 | Élément (4.94) | Nouvel endroit | Preuve |
 |---|---|---|
 | Finances ▸ Bilan ▸ Période (Mois / Trimestre / Année) | Mois : son propre mois, ‹ ›, qui ne touche pas la période ; TVA, Dépenses et Année : les trois sélecteurs, une seule période pour les trois | `d1-periode` |
-| Finances ▸ Bilan ▸ Chiffre d'affaires, facturé HT | Mois : en grand, prestation et vente dessous, hors débours ; l'année mois par mois et la ligne du trimestre (MSA) | `d1-ca` |
+| Finances ▸ Bilan ▸ Chiffre d'affaires, facturé HT | Mois : en grand, prestation et vente dessous, hors débours, brutes et après abattement (4.99) ; l'année mois par mois et la carte « Trimestre pour la MSA » | `d1-ca` |
 | Finances ▸ Bilan ▸ Chiffre d'affaires, encaissé et en attente | Mois : « Facturé en <mois> », dont payé · pas encore payé | `d1-paye` |
 | Finances ▸ Bilan ▸ « à facturer » | Mois ▸ À ce jour : « À facturer » (dont sans montant) → Chantiers, À faire maintenant ; « Facturé, pas encore payé » → Facturés · attendent le paiement | `d1-ajour` |
 | Finances ▸ Bilan ▸ abattements (vente 71 %, prestation 50 %) | Année ▸ Vue d'ensemble ▸ Abattements, sur la période ; et Année ▸ Déclarations | `d1-abattements` |
