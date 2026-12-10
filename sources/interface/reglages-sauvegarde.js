@@ -826,7 +826,8 @@ function brancherReglagesMarque() {
 var NOTES_MAJ = [
   { v: '4.99', quoi: [
     { t: 'Argent ▸ Mois : la prestation et la vente, chacune brute et après abattement, puis le total', vue: 'finances' },
-    { t: 'Le trimestre pour la MSA se détaille mois par mois, brut et après abattement, pour recopier votre déclaration', vue: 'finances' }
+    { t: 'Le trimestre pour la MSA se détaille mois par mois, brut et après abattement, pour recopier votre déclaration', vue: 'finances' },
+    { t: 'Aujourd’hui devient l’Accueil : le chiffre d’affaires de l’année, les prélèvements des 7 jours, l’argent qui attend, vos chantiers et vos devis ; ce qui est en retard se lit dans Chantiers, les derniers jours dans l’Agenda', vue: 'accueil' }
   ] },
   { v: '4.98', quoi: [
     { t: 'Mes notes : les éléments faits se replient, un appui corrige un élément, une vieille note sur plusieurs lignes se découpe d’un bouton', vue: 'notes' },

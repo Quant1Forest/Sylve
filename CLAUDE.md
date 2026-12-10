@@ -4,7 +4,7 @@ Application de gestion pour un entrepreneur de travaux forestiers. Un seul
 fichier HTML servi, recollé depuis `sources/` sans rien transformer ; aucune
 dépendance, tout fonctionne hors ligne.
 
-Version courante : **4.99.0-20261210-1700**
+Version courante : **4.99.1-20261210-1800**
 
 ---
 
@@ -76,7 +76,7 @@ npm run controle -- --dates   # en plus : les scénarios du temps au 1er et au d
 
 Doit afficher **« index.html fabriqué »**, puis **« Bon pour livraison »**,
 puis **« le service worker tient »** (33 vérifications), puis la suite au
-vert — 3424 à ce jour — puis **« largeur : … aucune page plus large que l’écran »** (mesure dans un vrai Chrome à 320 et 360 px, `outils/largeur.js` ; sans Chrome elle le dit et passe), puis **« Sylve.html est conforme »**.
+vert — 3376 à ce jour — puis **« largeur : … aucune page plus large que l’écran »** (mesure dans un vrai Chrome à 320 et 360 px, `outils/largeur.js` ; sans Chrome elle le dit et passe), puis **« Sylve.html est conforme »**.
 
 Compter **trois à six minutes** : 187 à 260 s aux lots 4b, 5b et c1, 342 s au lot d2 (selon la charge du poste ;
 17 minutes avant, en séquentiel). **Avec `--dates`, sept à dix minutes** : les scénarios du
@@ -207,14 +207,16 @@ Débordements à connaître : `prix-de-revient.js` finit par les réglages
 Chantiers, Veille et Démarrage, puis l'appel d'`init` ; `carte.js` par les
 fenêtres « numéro de facture » et « motif de refus ».
 
-**La navigation (lots 5a, 5b, 5b2, 5b3, c1, c2, b1, b2, r1, r1b, r2, d1, d2, e, f et 4.99, 4.86.0 à 4.99.0)** — détail dans
+**La navigation (lots 5a, 5b, 5b2, 5b3, c1, c2, b1, b2, r1, r1b, r2, d1, d2, e, f et 4.99, 4.86.0 à 4.99.1)** — détail dans
 `docs/design-navigation.md`, *Le cadre du lot 5a*, *L'écran Aujourd'hui* et *Aujourd'hui allégé* :
 
-- Démarrage → **Aujourd'hui** (vue `accueil`) : saisie · En retard · Chantiers
-  en cours · Prélèvements · Derniers jours · Autres rappels (replié). L'ancien
-  accueil et Mon entreprise sont partis ; Bientôt et Mes notes aussi (lot r1). Une ligne se vise par sa clé
-  (`data-ajcle`) ; dans les tests, `ligneAuj(t, 'impaye:c1')`.
-- **Barre fixe en bas**, partout : Aujourd'hui · Chantiers (vue `carnet`, pastille « Liste ») · **+** ·
+- Démarrage → **Accueil** (vue `accueil`, clé de barre `aujourdhui` ; Aujourd'hui jusqu'en 4.99.0) :
+  chiffre d'affaires de l'année · prélèvements des 7 jours · l'argent qui attend · tuiles
+  Chantiers · devis de l'année (`#acc-*`, `data-acc` mène au détail). Plus de lignes
+  `data-ajcle` : En retard est dans Chantiers ▸ À faire maintenant, Derniers jours dans
+  l'Agenda. Dans les tests : `accN(t, 'total')`, `ligneListe(t, id)`, `rouvrirJournee(t, id)`,
+  `ouvrirMaJournee(t)` (par le +).
+- **Barre fixe en bas**, partout : Accueil · Chantiers (vue `carnet`, pastille « Liste ») · **+** ·
   Agenda (calendrier) · Argent (finances).
 - **Bandeau** : logo · « ← parent » au second niveau · titre · **☰** (Stock,
   Achats, Véhicule, Rendements, Cubage, Bois, Mes notes, Réglages, Sauvegarde, Corbeille).
@@ -235,7 +237,8 @@ fenêtres « numéro de facture » et « motif de refus ».
 - **d2 (feuille Dépense, 4.96.0)** : `ouvrirDepense` (`finances.js`) = « Comme la dernière » (`#dp-comme`, `derniereDepense`) · Quand, où (fournisseur proposé, `#dp-fours`) · Le ticket (une carte `.dp-l` par ligne : puces `data-dlpuce` de `PUCES_DEP`, « Autre… » `data-dlautre` → liste `data-dlsel`, TVA en boutons `data-dltx`, bloqués par `tauxFigeDep`) · Pour s'y retrouver · pied fixe (`#dp-apercu`, `data-dp`). La catégorie et le taux vivent dans `depLignes`, pas dans le formulaire ; la frappe ne refait rien, catégorie ou taux ne refont que leur ligne (`renderLigneDep`). Enregistrer repart de la ligne d'origine (`ligneDepEcrite`) : une dépense rouverte sans rien toucher ressort identique. **Simulateur d'Année** : un essai (`A.essaiSim`, `etatSimulation`), effacé par `aller()`. **Barres mois par mois** : `recettesParMois` et `encaissementsParMois` hors débours. Détail : `docs/finances-tva.md`, *La feuille Dépense*. Dans les tests : `categorieDep(t, i, code)`, `plusDepense(t)`, `piedDep(t, 'ttc')`.
 - **e (Stock, 4.97.0)** : Inventaire en cartes (`carteProduit`, `htmlTroisStock` : en stock · dont réservé · disponible, `data-st`), « Si les devis en attente sont signés » (`stockPrevu`), À recommander en haut (`ST.aRecommander`, raison dite) ; Entrées/sorties en trois sous-pastilles (`A.mvt` : achats · sorties groupées par état · pertes) ; **Compter le stock** (`ouvrirCompter`) : un manque = perte `ecart: 'manque'`, un surplus = `ecart: 'surplus'` indexé en entrée `recup` au coût moyen, sans dépense. `majChantier` refait l'index du stock quand le statut change (S1). **Un taux ne change que depuis Réglages** : simulateur, Déclarations (`A.essaiDecl`) et Hypothèses (`A.essaiHyp`, lu par `fiscStock`) sont des essais (`etatEssai`, `poserEssai`, `htmlEssais` dans `analyses.js`) ; Réglages ▸ Financier : une case = une valeur (`ECRIT_FISC`), remplies à chaque ouverture, plus `#r-base`. Détail : `docs/stock.md`, *L'inventaire en cartes* ; `docs/finances-tva.md`, *Un taux ne change que depuis Réglages*. Dans les tests : `carteStock(t, nom)`, `chiffreStock(t, nom, 'dispo')`, `BCUI._fiscStock()`.
 - **f (Mes notes, Sauvegarde, Corbeille, 4.98.0)** : Mes notes = faits repliés sous « N faits » (`A.notesFaits`), un appui corrige (`#nt-edit`, `A.noteEdit`, `finirCorrectionNote` ; `aller()` enregistre en quittant), « N lignes : en faire N éléments » (`decouperItemNote`). **Sauvegarde** et **Corbeille** sont des modules à eux (`vue-sauvegarde`, `vue-corbeille`) ; `allerReglages('sauvegarde')` y mène ; copies automatiques dans Sauvegarde, **toutes les deux semaines** (`B.copieDue`, `JOURS_ENTRE_COPIES` = 14, les 7 dernières). Réglages : Mon entreprise en tête d'Entreprise, remise à zéro dans Cubage. Réglages ▸ Financier : « Impôt calculé sur » (`#r-baseimp`) et les tranches (`#r-cap`, `#r-t1`, `#r-t2`) ; Déclarations les essaie (`cap`, `t1`, `t2` dans `A.essaiDecl`). **Versement libératoire retiré** (MSA, 10/12) : ses valeurs `vl*` restent en base, jamais lues. Détail : `docs/design-navigation.md`, *Mes notes, Sauvegarde et Corbeille* ; `docs/finances-tva.md`.
-- **4.99.0 (Argent ▸ Mois, abattement)** : sous le grand chiffre, prestation · vente · total, brut puis après abattement (`lignesAbattement`, `data-mo="vente-apres"`…) ; la ligne MSA devient la carte « Trimestre pour la MSA » (`htmlMsa`, `#mo-msa`), chaque mois en détail puis le trimestre (`data-msa="<mois>-total"`, `data-msa="t-total"`). Taux de `FIN.chiffreAffaires`, ceux de Déclarations. Détail : `docs/finances-tva.md`, *Brut et après abattement, mois par mois*. Suite annoncée : Aujourd'hui en synthèse (maquette `maquettes/aujourdhui-synthese.html`, en attente de son accord).
+- **4.99.0 (Argent ▸ Mois, abattement)** : sous le grand chiffre, prestation · vente · total, brut puis après abattement (`lignesAbattement`, `data-mo="vente-apres"`…) ; la ligne MSA devient la carte « Trimestre pour la MSA » (`htmlMsa`, `#mo-msa`), chaque mois en détail puis le trimestre (`data-msa="<mois>-total"`, `data-msa="t-total"`). Taux de `FIN.chiffreAffaires`, ceux de Déclarations. Détail : `docs/finances-tva.md`, *Brut et après abattement, mois par mois*.
+- **4.99.1 (l'Accueil)** : Aujourd'hui devient l'Accueil, général (maquette `maquettes/aujourdhui-synthese.html` v2, validée le 10/12) : `caAccueil`, `htmlPrelevementsAccueil`, `htmlArgentAccueil` (`chiffresAJour` de `finances.js`, partagé avec Argent ▸ Mois), `TUILES_ACCUEIL`, `devisAccueil`. Détail : `docs/design-navigation.md`, *L'Accueil* ; l'endroit actuel de chaque ancien élément : les tableaux 5b et r1 de `docs/inventaire-ecrans.md`. Suite annoncée : Argent ▸ Dépenses (graphiques en haut, listes repliées, historique des prélèvements par charge), maquette d'abord.
 
 ---
 
@@ -287,7 +290,7 @@ mention d'un autre fichier.
 - **Le productif d'une journée n'est plus la somme de ses postes** (lot r2) : passer par `C.productifJournee(j)` ; et le trajet n'entre plus dans `heuresJournee` ni dans la durée des saisies de `c.temps` — `docs/calendrier-journees.md`, *Le trajet à part*.
 - **Une durée tapée a deux cases** (`#x` et `#x-m`) : la lire par `lireDuree('x')`, jamais par `C.nb($('#x').value)`.
 - **La journée d'office n'existe que dans `c.temps`** : qui lit `A.journees` seul ne la voit pas (Derniers jours et « Ce mois-ci » passent par `journeesDOffice()`) — `docs/calendrier-journees.md`, *Le lot r1*.
-- **Aujourd'hui peut s'ouvrir sous une bulle** (lot r1b) : un scénario semé avec une journée d'office pas vue ou un jour en pointillés passé la voit au démarrage ; elle est hors de `#vue-accueil`, et n'empêche pas les `click()`.
+- **L'Accueil peut s'ouvrir sous une bulle** (lot r1b) : un scénario semé avec une journée d'office pas vue ou un jour en pointillés passé la voit au démarrage ; elle est hors de `#vue-accueil`, et n'empêche pas les `click()`.
 - **La largeur saute des écrans sans bruit** selon la charge du poste : une mesure promise par un lot s'inscrit dans `ATTENDUS` (`outils/largeur.js`) ; `--liste` nomme les écrans mesurés.
 - **Un taux ne s'écrit que dans Réglages ▸ Financier** (règle de l'utilisateur, 10/12) : ailleurs, un essai par `poserEssai` ; et chaque case de Financier n'écrit que la sienne — `docs/finances-tva.md`, *Un taux ne change que depuis Réglages*.
 - **Le stock affiché vient de l'index** (`indexerStock`) : qui change ce dont il dépend (statut d'un chantier, sortie) passe par `majStock()`.

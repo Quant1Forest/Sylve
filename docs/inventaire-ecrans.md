@@ -160,39 +160,41 @@ Actions :
 Chaque élément des deux écrans retirés, et son nouvel endroit. La dernière
 colonne est la clé de la preuve : le scénario « Cadre : chaque élément de
 l'accueil et de Mon entreprise a son nouvel endroit » lit ce tableau et joue,
-depuis Aujourd'hui, la preuve de chaque ligne. Une ligne sans preuve, ou une
+depuis l'Accueil, la preuve de chaque ligne. Depuis la 4.99.1 (Aujourd'hui
+devenu l'Accueil, maquette validée le 10/12), l'endroit dit où chaque
+élément est aujourd'hui, et entre parenthèses où il était. Une ligne sans preuve, ou une
 preuve sans ligne, le fait crier.
 
 | Élément (4.85) | Nouvel endroit | Preuve |
 |---|---|---|
 | Accueil ▸ marque (logo, « Sylve », sous-titre) | Écran de démarrage | `demarrage-marque` |
 | Accueil ▸ ⚙ | ☰ ▸ Réglages | `menu-reglages` |
-| Accueil ▸ rappel de sauvegarde | Aujourd'hui ▸ Autres rappels, repliés en bas (En retard jusqu'en 4.91) : « Sauvegarde à faire » → ☰ ▸ Sauvegarde, écran à elle depuis le lot f (carte Sauvegarde des Réglages jusqu'en 4.97) | `autres-sauvegarde` |
-| Accueil ▸ rappel « journées à trancher » | Remplacé par la journée d'office (lot r1) : le jour posé et confirmé compte le lendemain, marqué ○ dans Aujourd'hui ▸ Derniers jours ; sa fiche du jour propose Préciser ma journée et Je n'y étais pas (« à trancher » jusqu'en 4.91) | `office` |
-| Accueil ▸ rappel d'échéances des charges fixes | Aujourd'hui ▸ Prélèvements à venir (7 jours, ou le préavis s'il est plus long ; total) → Argent ▸ Dépenses, bloc Charges fixes (Argent ▸ Charges fixes jusqu'en 4.94) | `prelevements` |
-| Accueil ▸ rappel de devis en attente | Aujourd'hui ▸ En retard « Relancer le devis ? » le jour de la fin de validité et après (à 7 jours avant en 4.92, Bientôt jusqu'en 4.91), un par devis → sa fiche (la liste filtrée reste dans Chantiers) | `retard-relancer` |
-| Accueil ▸ tuile Mon entreprise (chantiers ouverts) | Barre ▸ Chantiers ; le chiffre : compte de « Chantiers en cours » | `encours-compte` |
-| Accueil ▸ bouton « Enregistrer ma journée » | Ligne de saisie d'Aujourd'hui → fenêtre Ma journée | `saisie-journee` |
+| Accueil ▸ rappel de sauvegarde | ☰ ▸ Sauvegarde, un écran à elle depuis le lot f : « Dernière sauvegarde il y a … », en rouge passé un mois (Aujourd'hui jusqu'en 4.99.0, ses Autres rappels ; En retard jusqu'en 4.91 ; carte Sauvegarde des Réglages jusqu'en 4.97) | `autres-sauvegarde` |
+| Accueil ▸ rappel « journées à trancher » | Remplacé par la journée d'office (lot r1) : le jour posé et confirmé compte le lendemain, marqué ○ dans l'Agenda ; sa fiche du jour propose Préciser ma journée et Je n'y étais pas (Aujourd'hui jusqu'en 4.99.0, ses Derniers jours ; « à trancher » jusqu'en 4.91) | `office` |
+| Accueil ▸ rappel d'échéances des charges fixes | Accueil ▸ Prélèvements à venir, sous le chiffre d'affaires (7 jours, total) → Argent ▸ Dépenses, bloc Charges fixes (Aujourd'hui jusqu'en 4.99.0 ; Argent ▸ Charges fixes jusqu'en 4.94) | `prelevements` |
+| Accueil ▸ rappel de devis en attente | Chantiers ▸ À faire maintenant, le jour de la fin de validité et après, un par devis → sa fiche (Aujourd'hui jusqu'en 4.99.0, En retard « Relancer le devis ? » ; à 7 jours avant en 4.92, Bientôt jusqu'en 4.91) | `retard-relancer` |
+| Accueil ▸ tuile Mon entreprise (chantiers ouverts) | Barre ▸ Chantiers ; les chiffres : Accueil ▸ Chantiers, une tuile par étape (en travaux, à programmer, devis en attente, payés dans l'année) | `encours-compte` |
+| Accueil ▸ bouton « Enregistrer ma journée » | + ▸ Ma journée (Aujourd'hui jusqu'en 4.99.0, la ligne de saisie en tête) | `saisie-journee` |
 | Accueil ▸ bouton « Enregistrer ma journée » (bis) | + ▸ Ma journée | `plus-journee` |
-| Accueil ▸ ligne « Déjà saisie / Rien de saisi · X h sur 7 jours » | Ligne de saisie : « … aujourd'hui · Cette semaine : X h sur N jours » (depuis lundi) | `saisie-ligne` |
+| Accueil ▸ ligne « Déjà saisie / Rien de saisi · X h sur 7 jours » | Agenda ▸ Ce mois-ci, jour par jour, et ses compteurs (Aujourd'hui jusqu'en 4.99.0, « Cette semaine : X h » sur la ligne de saisie ; retirée de l'Accueil le 10/12) | `saisie-ligne` |
 | Accueil ▸ tuiles Cubage et Bois de chauffage, avec m³ et stères | ☰ ▸ Outils de terrain | `menu-outils` |
 | Mon entreprise ▸ marque (logo et nom de l'entreprise) | Écran de démarrage, sous Sylve ; aperçu dans Réglages ▸ Général | `demarrage-entreprise` |
-| Mon entreprise ▸ ↩ | Barre ▸ Aujourd'hui | `barre-aujourdhui` |
+| Mon entreprise ▸ ↩ | Barre ▸ Accueil (Aujourd'hui jusqu'en 4.99.0) | `barre-aujourdhui` |
 | Mon entreprise ▸ bulle « journées à planifier » | Fiche ▸ Travaux ▸ Placer des jours dans l'Agenda, et l'appui long sur un jour ; l'estimation dans l'étape Devis (« N j à placer » retiré le 03/11, lot r1) | `fiche-placer` |
-| Mon entreprise ▸ bulle « devis signés » | Aujourd'hui ▸ Chantiers en cours, étape Travaux : « Signé · à programmer » (ligne « À programmer » jusqu'en 4.91) ; le total dans Chantiers | `encours-signe` |
-| Mon entreprise ▸ bulle « chantiers en cours » | Aujourd'hui ▸ Chantiers en cours → fiche | `encours-bloc` |
-| Mon entreprise ▸ bulle « factures en attente » (et « N en retard ») | Aujourd'hui ▸ En retard « Facture impayée » quand l'échéance est passée → fiche | `retard-impaye` |
+| Mon entreprise ▸ bulle « devis signés » | Accueil ▸ Chantiers, tuile « À programmer » → Chantiers ; sur la ligne du chantier, « Signé · à programmer » (Aujourd'hui jusqu'en 4.99.0, Chantiers en cours ; ligne « À programmer » jusqu'en 4.91) | `encours-signe` |
+| Mon entreprise ▸ bulle « chantiers en cours » | Barre ▸ Chantiers, la liste par groupes → fiche (Aujourd'hui jusqu'en 4.99.0, Chantiers en cours) | `encours-bloc` |
+| Mon entreprise ▸ bulle « factures en attente » (et « N en retard ») | Chantiers ▸ À faire maintenant quand l'échéance est passée → fiche ; Accueil ▸ L'argent qui attend, « dont N impayée » (Aujourd'hui jusqu'en 4.99.0, En retard « Facture impayée ») | `retard-impaye` |
 | Mon entreprise ▸ bulle « factures en attente », son montant | Argent ▸ Mois ▸ À ce jour, « Facturé, pas encore payé », toutes périodes (Argent ▸ Bilan, « en attente », jusqu'en 4.94) | `argent-attente` |
 | Mon entreprise ▸ bulle « chiffre d'affaires » | Argent ▸ Année ▸ Vue d'ensemble, « facturé HT » de l'année ; celui du mois en grand dans Argent ▸ Mois (Argent ▸ Bilan jusqu'en 4.94) | `argent-ca` |
 | Mon entreprise ▸ bulle « TVA déductible » | Argent ▸ TVA, « TVA déductible » de la période, l'année au départ (Argent ▸ Bilan jusqu'en 4.94) | `argent-tva` |
-| Mon entreprise ▸ ligne « Aujourd'hui / Demain / Dans N jours — chantier, pour qui » | Aujourd'hui ▸ Chantiers en cours, sur la ligne du chantier : « posé aujourd'hui », « posé demain », « posé dans N j » (trois jours ; Bientôt jusqu'en 4.91) | `encours-pose` |
+| Mon entreprise ▸ ligne « Aujourd'hui / Demain / Dans N jours — chantier, pour qui » | Agenda : le jour posé dans la grille, sa fiche du jour nomme le chantier (Aujourd'hui jusqu'en 4.99.0, « posé demain » sur la ligne du chantier ; Bientôt jusqu'en 4.91) | `encours-pose` |
 | Mon entreprise ▸ tuiles Chantiers, Calendrier, Finances | Barre : Chantiers, Agenda, Argent | `barre-modules` |
 | Mon entreprise ▸ tuiles Stock, Achats, Véhicule, Rendements, avec leur chiffre | ☰ ▸ Entreprise | `menu-entreprise` |
-| Mon entreprise ▸ tuile Stock, « N à recommander » | Aujourd'hui ▸ Autres rappels « À recommander », réservé compris, même chiffre que la tuile du ☰ | `autres-recommander` |
-| Mon entreprise ▸ tuile Véhicule, « N échéances dépassées » | Aujourd'hui ▸ Autres rappels (dépassée ou proche) → Véhicule ▸ Échéances | `autres-vehicule` |
+| Mon entreprise ▸ tuile Stock, « N à recommander » | ☰ ▸ Stock, la tuile « N à recommander », réservé compris, le même chiffre que Stock (Aujourd'hui jusqu'en 4.99.0, ses Autres rappels) | `autres-recommander` |
+| Mon entreprise ▸ tuile Véhicule, « N échéances dépassées » | ☰ ▸ Véhicule, la tuile « N échéances dépassées » → Véhicule ▸ Échéances (Aujourd'hui jusqu'en 4.99.0, ses Autres rappels) | `autres-vehicule` |
 | Mon entreprise ▸ Mes notes (cocher, titre, couleur, ajouter, × d'un élément, × de la note → corbeille) | ☰ ▸ Mes notes, un écran à elles (Aujourd'hui jusqu'en 4.91) | `menu-notes` |
 | Mon entreprise ▸ Mes notes, « + note » | + ▸ Note | `plus-note` |
-| Accueil ▸ × des rappels (jusqu'au lancement suivant) | × de chaque ligne d'Aujourd'hui, jusqu'au lendemain | `masquer` |
+| Accueil ▸ × des rappels (jusqu'au lancement suivant) | retiré (10/12) : l'Accueil n'a plus de rappel à chasser (× de chaque ligne d'Aujourd'hui, jusqu'au lendemain, jusqu'en 4.99.0) | `masquer` |
 
 Le chiffre de la tuile Calendrier (« j. ce mois ») est dans Agenda (jours
 confirmés et provisoires du mois affiché) ; celui de la tuile Finances
@@ -205,26 +207,26 @@ Lot r1 (4.92.0), maquette `maquettes/refonte-auj-agenda.html` validée le
 03/11 (A1 à A4, G1 à G4). Même principe que le tableau du lot 5b : la
 dernière colonne est la clé de la preuve, jouée par le scénario
 « Inventaire r1 : chaque élément d'Aujourd'hui et de l'Agenda a sa place ».
-Les lignes « retiré (03/11) » sont les retraits acceptés ; leur preuve
+Les lignes « retiré (03/11) » ou « retiré (10/12) » sont les retraits acceptés ; leur preuve
 vérifie qu'ils ne sont plus nulle part. Une ligne sans preuve, ou une preuve
 sans ligne, fait crier le scénario.
 
 | Élément (4.91) | Nouvel endroit | Preuve |
 |---|---|---|
-| (nouveau, lot r1b) Ce que Sylve a compté pour lui | La bulle d'information, au centre d'Aujourd'hui quand il y a du neuf : journées comptées d'office (Voir → fiche du jour), jours posés sur un devis pas signé (J'y ai travaillé · Je n'y étais pas) ; OK ou le retour la ferment, six lignes puis « et N autres · Voir l'Agenda » | `r1b-bulle` |
-| Aujourd'hui ▸ ligne Ma journée | En tête, sous la date, inchangée | `r1-saisie` |
-| Aujourd'hui ▸ En retard ▸ facture impayée, chantier à facturer, devis sans réponse | En retard, dans cet ordre (seulement s'il y a quelque chose) | `r1-retard` |
-| Aujourd'hui ▸ En retard ▸ journée non saisie (à trancher) | La journée d'office ○ (Derniers jours, grille, fiche ▸ Travaux) ; « Je n'y étais pas » dans la fiche du jour | `r1-office` |
-| Aujourd'hui ▸ En retard ▸ chantier dont tous les jours posés sont passés | Chantiers en cours, sur sa ligne : « plus de jour posé » | `r1-plusdejour` |
-| Aujourd'hui ▸ En retard et Bientôt ▸ sauvegarde du mois, stock à recommander, entretien du véhicule | Autres rappels (N), replié en bas, même lien qu'avant | `r1-autres` |
-| Aujourd'hui ▸ Bientôt ▸ posé dans les trois jours | Chantiers en cours, sur la ligne : « posé aujourd'hui », « posé demain », « posé dans N j » | `r1-pose` |
-| Aujourd'hui ▸ Bientôt ▸ Devis à faire | Chantiers en cours, étape Infos : « Devis à faire · pas encore repéré » (ou « repéré il y a N j ») | `r1-devisafaire` |
-| Aujourd'hui ▸ Bientôt ▸ devis bientôt plus valable | En retard, le jour de la fin de validité et après, sans préavis (lot r1b ; à 7 jours avant en 4.92) | `r1-devis0` |
+| (nouveau, lot r1b) Ce que Sylve a compté pour lui | La bulle d'information, au centre de l'Accueil quand il y a du neuf : journées comptées d'office (Voir → fiche du jour), jours posés sur un devis pas signé (J'y ai travaillé · Je n'y étais pas) ; OK ou le retour la ferment, six lignes puis « et N autres · Voir l'Agenda » | `r1b-bulle` |
+| Aujourd'hui ▸ ligne Ma journée | + ▸ Ma journée (en tête d'Aujourd'hui jusqu'en 4.99.0 ; retirée de l'Accueil le 10/12) | `r1-saisie` |
+| Aujourd'hui ▸ En retard ▸ facture impayée, chantier à facturer, devis sans réponse | Chantiers ▸ À faire maintenant (En retard d'Aujourd'hui jusqu'en 4.99.0 ; retiré de l'Accueil le 10/12) | `r1-retard` |
+| Aujourd'hui ▸ En retard ▸ journée non saisie (à trancher) | La journée d'office ○ (grille de l'Agenda, fiche ▸ Travaux) ; « Je n'y étais pas » dans la fiche du jour (Derniers jours d'Aujourd'hui jusqu'en 4.99.0) | `r1-office` |
+| Aujourd'hui ▸ En retard ▸ chantier dont tous les jours posés sont passés | La fiche du chantier, à côté du statut : « plus de jour posé » (ligne de Chantiers en cours d'Aujourd'hui jusqu'en 4.99.0) | `r1-plusdejour` |
+| Aujourd'hui ▸ En retard et Bientôt ▸ sauvegarde du mois, stock à recommander, entretien du véhicule | Chacun chez lui : ☰ ▸ Sauvegarde, Stock, Véhicule, avec leur chiffre sur la tuile (Autres rappels d'Aujourd'hui jusqu'en 4.99.0) | `r1-autres` |
+| Aujourd'hui ▸ Bientôt ▸ posé dans les trois jours | Agenda : le jour posé dans la grille, sa fiche du jour nomme le chantier (« posé demain » sur la ligne d'Aujourd'hui jusqu'en 4.99.0) | `r1-pose` |
+| Aujourd'hui ▸ Bientôt ▸ Devis à faire | Chantiers, sur la ligne du chantier : « Annoncé il y a N j · devis à faire » ; le repérage sur l'étape Infos de sa fiche, « repérage facultatif » ou « repéré le … » (« Devis à faire · pas encore repéré » sur la ligne de Chantiers en cours d'Aujourd'hui jusqu'en 4.99.0) | `r1-devisafaire` |
+| Aujourd'hui ▸ Bientôt ▸ devis bientôt plus valable | Chantiers ▸ À faire maintenant, le jour de la fin de validité et après, sans préavis (lot r1b ; à 7 jours avant en 4.92) | `r1-devis0` |
 | Aujourd'hui ▸ Mes notes | ☰ ▸ Mes notes | `r1-notes` |
-| Aujourd'hui ▸ Chantiers en cours | Gardé : par étape, le plus ancien en haut, un intertitre par étape | `r1-encours` |
-| Aujourd'hui ▸ Prélèvements à venir | Inchangé | `r1-prelevements` |
-| Aujourd'hui ▸ Derniers jours | Inchangé, plus la journée d'office | `r1-derniers` |
-| Aujourd'hui ▸ × « masquer jusqu'à demain » | Inchangé, sur chaque ligne | `r1-masquer` |
+| Aujourd'hui ▸ Chantiers en cours | Barre ▸ Chantiers, par groupes dans un ordre fixe ; le compte par étape dans les tuiles de l'Accueil (Aujourd'hui ▸ Chantiers en cours jusqu'en 4.99.0) | `r1-encours` |
+| Aujourd'hui ▸ Prélèvements à venir | Accueil ▸ Prélèvements à venir, sous le chiffre d'affaires | `r1-prelevements` |
+| Aujourd'hui ▸ Derniers jours | Agenda ▸ Ce mois-ci, jour par jour, journées d'office comprises (Derniers jours d'Aujourd'hui jusqu'en 4.99.0 ; décidé le 10/12) | `r1-derniers` |
+| Aujourd'hui ▸ × « masquer jusqu'à demain » | retiré (10/12) : l'Accueil n'a plus de ligne à chasser | `r1-x-masquer` |
 | Agenda ▸ grille, ‹ Aujourd'hui ›, € | Gardés | `r1-grille` |
 | Agenda ▸ légende | Ce qui figure dans le mois : fait, posé, posé devis pas signé (pointillés), non travaillé ; € et ○ en petit | `r1-legende` |
 | Agenda ▸ quatre compteurs | Trois : fait, posé (signé), non travaillé | `r1-compteurs` |

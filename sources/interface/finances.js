@@ -262,12 +262,18 @@ function htmlFacturesMois(ca, m) {
 /* Ce qui attend aujourd'hui, quel que soit le mois regardé. Un chantier
    terminé sans ligne chiffrée se dit, au lieu de compter pour zéro en
    silence (remontée du lot 5b2). */
-function htmlAJour() {
+function chiffresAJour() {
   var t = C.totaux(A.chantiers, A.cfg);
-  var sans = A.chantiers.filter(function (c) { return c.statut === 'termine' && !(C.montant(c) > 0); }).length;
-  var factures = A.chantiers.filter(function (c) { return c.statut === 'facture'; }).length;
   var g = C.groupesChantiers(A.chantiers, A.cfg, Date.now());
-  var impayees = Object.keys(g.alerte).filter(function (k) { return g.alerte[k].type === 'impaye'; }).length;
+  return { nAFacturer: t.nAFacturer, aFacturer: t.aFacturer,
+    sans: A.chantiers.filter(function (c) { return c.statut === 'termine' && !(C.montant(c) > 0); }).length,
+    factures: A.chantiers.filter(function (c) { return c.statut === 'facture'; }).length,
+    impayees: Object.keys(g.alerte).filter(function (k) { return g.alerte[k].type === 'impaye'; }).length,
+    attente: FIN.chiffreAffaires(A.chantiers).aEncaisser };
+}
+/* L'accueil lit les mêmes chiffres (chiffresAJour). */
+function htmlAJour() {
+  var x = chiffresAJour(), t = x, sans = x.sans, factures = x.factures, impayees = x.impayees;
   var pl = function (n, mot) { return n + ' ' + mot + (n > 1 ? 's' : ''); };
   var ligne = function (id, titre, sous, montant) {
     return '<button type="button" class="aj-ch" id="' + id + '"><span class="aj-txt"><b>' + titre + '</b>' +
@@ -277,7 +283,7 @@ function htmlAJour() {
       (sans ? ' · dont ' + sans + ' sans montant' : ''), t.aFacturer) : '') +
     (factures ? ligne('mo-attente', 'Facturé, pas encore payé', pl(factures, 'facture') +
       (impayees ? ' · <span class="aj-situ aj-alerte">dont ' + impayees + ' impayée' +
-        (impayees > 1 ? 's' : '') + '</span>' : ''), FIN.chiffreAffaires(A.chantiers).aEncaisser) : '');
+        (impayees > 1 ? 's' : '') + '</span>' : ''), x.attente) : '');
   return '<div class="carte" id="mo-ajour"><h2>À ce jour <span class="ag-dit">· quel que soit le mois affiché</span></h2>' +
     (l ? '<div class="aj-zone">' + l + '</div>'
       : '<p class="ag-petit">Rien à facturer, aucune facture qui attende son paiement.</p>') + '</div>';

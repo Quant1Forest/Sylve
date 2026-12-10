@@ -1,11 +1,11 @@
-/* ========================================================== AUJOURD'HUI
-   L'écran d'arrivée (lot 5b), allégé au lot r1 (A1 à A4) : la journée ·
-   En retard · Chantiers en cours · Prélèvements à venir · Derniers jours ·
-   Autres rappels, repliés en bas. « Aujourd'hui me servait peu » : il garde
-   ce qui sert — sa journée, ce qui presse vraiment, ses chantiers en cours.
-   Chaque ligne dit une chose et mène là où elle se fait ; aucune ne calcule
-   rien de neuf, toutes relisent les alertes qui existaient déjà. */
-
+/* ============================================================== L'ACCUEIL
+   L'écran d'arrivée. Il s'appelait Aujourd'hui (lots 5b à r1b) et
+   répétait Chantiers ; depuis la 4.99.1, c'est « où j'en suis » en ouvrant
+   l'application (demande du 10/12) : le chiffre d'affaires de l'année, les
+   prélèvements qui arrivent, l'argent qui attend, les chantiers et les
+   devis, en chiffres. Le détail reste à sa place : Argent, Chantiers,
+   Agenda. Aucun chiffre n'est calculé ici d'une façon neuve : chacun relit
+   le calcul de l'écran où il mène, pour que les deux disent la même chose. */
 var JOURS_LONGS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 var MOIS_COURTS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août',
   'sept.', 'oct.', 'nov.', 'déc.'];
@@ -37,128 +37,134 @@ function noterMasque(cle) {
   A.masques = garde;
   ecrire('bordcub.masques', A.masques);
 }
-function masquer(cle) {
-  noterMasque(cle);
-  renderAujourdhui();
-}
 
-/* -------------------------------------------------------------- lignes */
-/* Une ligne : de quoi l'écrire et où elle mène (« ouvre » = « quoi:qui »,
-   lu par OUVRIR_AUJ). */
-function ligneAuj(l) {
-  return '<div class="aj-l' + (l.ton ? ' aj-' + l.ton : '') + '" data-ajcle="' + esc(l.cle) + '">' +
-    '<button type="button" class="aj-ouvre" data-ajouvre="' + esc(l.ouvre) + '">' +
-    '<span class="aj-pic">' + picto(l.picto) + '</span>' +
-    '<span class="aj-txt"><b>' + esc(l.titre) + '</b>' +
-    (l.sous ? '<small>' + esc(l.sous) + '</small>' : '') + '</span>' +
-    (l.montant || l.petit || l.etiq ? '<span class="aj-droite">' +
-      (l.montant ? '<b class="num">' + eur(l.montant) + '</b>' : '') +
-      (l.petit ? '<small>' + esc(l.petit) + '</small>' : '') +
-      (l.etiq ? '<span class="aj-etiq">' + esc(l.etiq) + '</span>' : '') + '</span>' : '') +
-    '</button>' +
-    '<button type="button" class="aj-x" data-ajmasque="' + esc(l.cle) + '" ' +
-    'title="Masquer jusqu’à demain" aria-label="Masquer jusqu’à demain">×</button></div>';
+/* ------------------------------------------------------------ l'accueil */
+/* Le facturé HT de l'année, celui d'Argent ; et celui de l'an dernier
+   arrêté au même jour, pour savoir si l'on est en avance. */
+function caAccueil(now) {
+  var d = new Date(now), an = d.getFullYear();
+  var ca = FIN.chiffreAffaires(A.chantiers, FIN.bornes('annee', an));
+  var avant = FIN.chiffreAffaires(A.chantiers, { debut: new Date(an - 1, 0, 1).getTime(),
+    fin: new Date(an - 1, d.getMonth(), d.getDate(), 23, 59, 59).getTime() }).total;
+  return { an: an, total: ca.total, prestation: ca.prestation, vente: ca.vente, avant: avant,
+    mois: FIN.chiffreAffaires(A.chantiers, FIN.bornes('mois', an, d.getMonth())).total,
+    evolution: avant > 0 ? Math.round((ca.total - avant) / avant * 100) : null };
 }
-function lignesVisibles(l) { return l.filter(function (x) { return !masquee(x.cle); }); }
-function blocAuj(id, titre, ton, corps, compte) {
-  return '<section class="aj-bloc" id="aj-' + id + '">' +
-    '<h2 class="aj-sous' + (ton ? ' aj-' + ton : '') + '">' + titre +
-    (compte != null ? ' <span class="aj-compte">' + compte + '</span>' : '') + '</h2>' +
-    corps + '</section>';
+function htmlCaAccueil(x) {
+  var pc = function (v) { return x.total > 0 ? C.arr(v / x.total * 100, 2) : 0; };
+  var ev = x.evolution == null ? '' : ' <b class="acc-evol' + (x.evolution < 0 ? ' bas' : '') + '" data-acc-n="evolution">' +
+    (x.evolution > 0 ? '+' : x.evolution < 0 ? '−' : '') + Math.abs(x.evolution) + '\u00a0%</b>';
+  return '<section class="carte acc-carte" id="acc-ca"><h2 class="acc-titre">Chiffre d’affaires ' + x.an + '</h2>' +
+    '<b class="num acc-big" data-acc-n="total">' + eur(x.total) + '</b>' +
+    '<p class="acc-petit">facturé HT' + (x.avant > 0 ? ' · à la même date en ' + (x.an - 1) + ' : <span class="num" data-acc-n="avant">' +
+      eur(x.avant) + '</span>' + ev : '') + '</p>' +
+    (x.total ? '<div class="ag-empile"><i class="ag-presta" style="width:' + pc(x.prestation) + '%"></i>' +
+      '<i class="ag-vente" style="width:' + pc(x.vente) + '%"></i></div>' +
+      '<div class="ag-leg"><span><i class="ag-presta"></i>Prestation <b class="num" data-acc-n="prestation">' + eur(x.prestation) +
+      '</b></span><span><i class="ag-vente"></i>Vente <b class="num" data-acc-n="vente">' + eur(x.vente) + '</b></span></div>' : '') +
+    '<button type="button" class="acc-l" data-acc="mois"><span>Ce mois-ci</span><b class="num" data-acc-n="mois">' +
+    eur(x.mois) + '</b></button></section>';
 }
-
-/* La ligne du haut : l'ancienne ligne sous « Enregistrer ma journée ». La
-   semaine part du lundi : « cette semaine » ne veut pas dire « ces sept
-   derniers jours ». */
-function ligneSaisie() {
-  var now = Date.now(), auj = C.jourCle(now);
-  var lundi = C.minuit(now) - ((new Date(now).getDay() + 6) % 7) * C.JOUR;
-  var faite = (A.journees || []).some(function (j) { return C.jourCle(j.date) === auj; });
-  var jours = {}, h = 0;
-  /* Au jour, pas à l'heure : une journée se date à midi, et ne doit pas
-     manquer au compte quand on regarde à neuf heures. */
-  (A.journees || []).forEach(function (j) {
-    if (C.minuit(C.nb(j.date)) < lundi || C.minuit(C.nb(j.date)) > C.minuit(now)) return;
-    jours[C.jourCle(j.date)] = 1;
-    h += C.heuresJournee(j);
-  });
-  var n = Object.keys(jours).length;
-  return '<button type="button" class="aj-saisie" id="aj-jour">' +
-    '<span class="aj-pic">' + picto('horloge') + '</span>' +
-    '<span class="aj-txt"><b>' + (faite ? 'Déjà saisi aujourd’hui' : 'Rien de saisi aujourd’hui') + '</b>' +
-    '<small>Cette semaine : ' + (n ? C.ditHeures(h) + ' sur ' + n + ' jour' + (n > 1 ? 's' : '')
-      : 'rien de saisi') + '</small></span>' +
-    '<span class="aj-etiq vert">Ma journée</span></button>';
+/* Les prélèvements des charges fixes, du jour et des jours qui viennent :
+   ceux qu'Aujourd'hui montrait, avec le même préavis (sept jours, plus pour
+   une échéance annuelle). Ils mènent aux charges fixes d'Argent ▸ Dépenses. */
+function htmlPrelevementsAccueil(now) {
+  var l = FIN.alertesCharges(A.charges, A.depenses, now, 7), tot = 0;
+  var quand = function (a) { return a.jours === 0 ? 'Aujourd’hui' : a.jours === 1 ? 'Demain' : majuscule(jourCourt(a.date)); };
+  return '<section class="carte acc-carte" id="acc-prel"><h2 class="acc-titre">Prélèvements à venir</h2>' +
+    (l.length ? l.map(function (a) {
+      tot += C.nb(a.ttc);
+      return '<button type="button" class="acc-l" data-acc="charges" data-accp="' + esc(a.charge.id) + '">' +
+        '<span>' + esc(quand(a) + ' · ' + (a.charge.libelle || 'Charge')) + '<small>' +
+        esc(FIN.nomPeriodicite(a.charge.periodicite).toLowerCase() + (a.charge.beneficiaire ? ' · ' + a.charge.beneficiaire : '')) +
+        '</small></span><b class="num">' + eur(C.nb(a.ttc)) + '</b></button>';
+    }).join('') + (l.length > 1 ? '<div class="acc-l acc-tot"><span>À prélever</span><b class="num" data-acc-n="prelevements">' +
+      eur(C.arr(tot, 2)) + '</b></div>' : '')
+      : '<p class="acc-petit" id="acc-prel-rien">Aucun prélèvement dans les 7 jours.</p>') + '</section>';
 }
-
-/* En retard (A3) : trois choses, dans cet ordre. Les factures échues d'abord
-   (« le plus important »), puis les chantiers terminés pas facturés, puis
-   les devis sans réponse arrivés à la fin de leur validité, le jour même et
-   après (lot r1b ; sans validité saisie, celle des réglages). La liste des
-   types est partagée avec « À faire maintenant » de la liste Chantiers
-   (C.TYPES_EN_RETARD). Le reste est parti : les jours à trancher n'existent
-   plus (la journée d'office les remplace), le chantier aux jours passés se
-   dit sur sa ligne, et la sauvegarde, le stock et le véhicule sont dans
-   « Autres rappels ». */
-function lignesRetard() {
-  var now = Date.now(), l = [];
-  var al = C.alertes(A.chantiers, A.cfg, now);
-  var donneur = function (c) { return C.nomChantier(c) + (c.donneur ? ' · ' + c.donneur : ''); };
-  al.filter(function (a) { return a.type === 'impaye'; }).forEach(function (a) {
-    l.push({ cle: 'impaye:' + a.chantier.id, ton: 'alerte', picto: 'finances',
-      titre: 'Facture impayée', sous: donneur(a.chantier),
-      montant: C.montant(a.chantier),
-      petit: a.chantier.echeancePaiement ? 'échue depuis ' + a.jours + ' j' : 'facturée il y a ' + a.jours + ' j',
-      ouvre: 'fiche:' + a.chantier.id });
-  });
-  al.filter(function (a) { return a.type === 'afacturer'; }).forEach(function (a) {
-    l.push({ cle: 'afacturer:' + a.chantier.id, ton: 'tiede', picto: 'chantier',
-      titre: 'Facture à faire', sous: donneur(a.chantier),
-      montant: C.montant(a.chantier), petit: 'terminé ' + ilYa(a.chantier.dateFin),
-      ouvre: 'fiche:' + a.chantier.id });
-  });
-  al.filter(function (a) { return a.type === 'devis'; }).forEach(function (a) {
-    l.push({ cle: 'relancer:' + a.chantier.id, ton: a.gravite > 1 ? 'alerte' : 'tiede', picto: 'note',
-      titre: 'Relancer le devis ?', sous: donneur(a.chantier),
-      montant: C.montant(a.chantier), petit: a.texte, ouvre: 'fiche:' + a.chantier.id });
-  });
-  return l;
+/* « À ce jour » d'Argent ▸ Mois, mêmes chiffres, mêmes destinations. */
+function htmlArgentAccueil() {
+  var x = chiffresAJour();
+  var pl = function (n, mot) { return n + ' ' + mot + (n > 1 ? 's' : ''); };
+  var l = (x.nAFacturer ? '<button type="button" class="acc-l" data-acc="afacturer"><span>À facturer<small>' +
+      pl(x.nAFacturer, 'chantier') + ' terminé' + (x.nAFacturer > 1 ? 's' : '') + (x.sans ? ' · dont ' + x.sans + ' sans montant' : '') +
+      '</small></span><b class="num" data-acc-n="afacturer">' + eur(x.aFacturer) + '</b></button>' : '') +
+    (x.factures ? '<button type="button" class="acc-l" data-acc="attente"><span>Facturé, pas encore payé<small>' +
+      pl(x.factures, 'facture') + (x.impayees ? ' · <span class="acc-alerte">dont ' + x.impayees + ' impayée' +
+      (x.impayees > 1 ? 's' : '') + '</span>' : '') + '</small></span><b class="num" data-acc-n="attente">' +
+      eur(x.attente) + '</b></button>' : '');
+  return '<section class="carte acc-carte" id="acc-argent"><h2 class="acc-titre">L’argent qui attend</h2>' +
+    (l || '<p class="acc-petit">Rien à facturer, aucune facture qui attende son paiement.</p>') + '</section>';
 }
-function ligneVehicule(x, ton, quoi) {
-  return { cle: 'vehicule:' + x.p.id, ton: ton, picto: 'carnetv', titre: x.p.nom || 'Entretien',
-    sous: 'Véhicule · ' + quoi,
-    petit: x.aDate != null ? jourCourt(x.aDate) : (x.aKm != null ? E.fmt(x.aKm, 0) + ' km' : ''),
-    ouvre: 'vehicule:' };
-}
-/* Autres rappels (A1) : ce qui ne porte sur aucun chantier — la sauvegarde
-   du mois, le stock à recommander, l'entretien du véhicule. Repliés tout en
-   bas : ils restent là, sans repousser ce qui presse. Même lien qu'avant. */
-function lignesAutres() {
-  var now = Date.now(), l = [];
-  var c = contenuSauvegarde();
-  if (c.length && B.sauvegardeAncienne(A.export, now)) {
-    var q = B.depuisQuand(A.export, now);
-    l.push({ cle: 'sauvegarde', ton: 'alerte', picto: 'sauvegarde', titre: 'Sauvegarde à faire',
-      sous: (q ? 'Dernière copie ' + q : 'Aucune copie n’est sortie de ce téléphone') +
-        ' · ' + listerContenu(c),
-      etiq: 'Sauvegarder', ouvre: 'sauvegarde:' });
-  }
-  var ar = ST.aRecommander(A.articles);
-  if (ar.length) {
-    l.push({ cle: 'stock', picto: 'stock2',
-      titre: 'À recommander : ' + ar.length + ' fourniture' + (ar.length > 1 ? 's' : ''),
-      sous: ar.map(function (x) {
-        return (x.article.nom || 'Produit') + (x.raison === 'manque'
-          ? ' (il en manque ' + E.fmt(x.manque, x.manque % 1 ? 2 : 0) + ' ' + ST.courtUniteArt(x.article.unite) + ')'
-          : x.raison === 'rupture' ? ' (rupture)' : ' (sous le seuil)');
-      }).join(' · '),
-      ouvre: 'stock:' });
-  }
-  echeancesVehicule().forEach(function (x) {
-    if (x.etat === 'retard') l.push(ligneVehicule(x, 'alerte', 'échéance dépassée'));
-    else if (x.etat === 'bientot') l.push(ligneVehicule(x, '', 'échéance proche'));
+/* Où en sont les chantiers : les signés à programmer, ceux en travaux, les
+   devis envoyés sans réponse, et ce qui a été payé dans l'année (à la date
+   du paiement, comme les groupes de Chantiers). */
+function chantiersAccueil(now) {
+  var an = new Date(now).getFullYear(), r = { travaux: 0, programmer: 0, attente: 0, payes: 0 };
+  A.chantiers.forEach(function (c) {
+    if (c.statut === 'encours') r.travaux++;
+    else if (c.statut === 'accepte') r.programmer++;
+    else if (c.statut === 'envoye') r.attente++;
+    else if (c.statut === 'paye' && new Date(C.nb(c.datePaiement) || C.nb(c.dateFacture) || C.dateEntree(c)).getFullYear() === an) r.payes++;
   });
-  return l;
+  return r;
+}
+var TUILES_ACCUEIL = [
+  { cle: 'travaux', mot: 'en travaux', groupes: ['travaux'] },
+  { cle: 'programmer', mot: 'à programmer', groupes: ['travaux'] },
+  { cle: 'attente', mot: 'devis en attente', groupes: ['devis'] },
+  { cle: 'payes', mot: 'payés en ', groupes: ['payes', 'anciens'] }
+];
+function htmlChantiersAccueil(now) {
+  var n = chantiersAccueil(now), an = new Date(now).getFullYear();
+  return '<section class="carte acc-carte" id="acc-chantiers"><h2 class="acc-titre">Chantiers</h2><div class="acc-tuiles">' +
+    TUILES_ACCUEIL.map(function (t) {
+      return '<button type="button" class="acc-tuile" data-acc="g:' + t.groupes.join(',') + '" data-acct="' + t.cle + '">' +
+        '<b class="num">' + n[t.cle] + '</b><span>' + t.mot + (t.cle === 'payes' ? an : '') + '</span></button>';
+    }).join('') + '</div></section>';
+}
+/* Les devis envoyés dans l'année (date d'envoi, à défaut date du devis), et
+   ce qu'ils sont devenus. Le taux se calcule sur ceux qui ont reçu une
+   réponse, comme Année ▸ Devis : un devis qui attend n'est ni gagné ni
+   perdu. */
+var DEVIS_SIGNES = ['accepte', 'encours', 'termine', 'facture', 'paye'];
+function devisAccueil(now) {
+  var an = new Date(now).getFullYear(), z = function () { return { n: 0, m: 0 }; };
+  var r = { envoyes: z(), signes: z(), sansuite: z(), attente: z() };
+  A.chantiers.forEach(function (c) {
+    if (!C.aDevis(c) || c.statut === 'devis') return;
+    var d = C.nb(c.dateEnvoi) || C.nb(c.dateDevis);
+    if (!d || new Date(d).getFullYear() !== an) return;
+    var m = C.montant(c);
+    var k = DEVIS_SIGNES.indexOf(c.statut) >= 0 ? 'signes' : c.statut === 'sansuite' ? 'sansuite' : 'attente';
+    r.envoyes.n++; r.envoyes.m += m; r[k].n++; r[k].m += m;
+  });
+  var rep = r.signes.n + r.sansuite.n;
+  r.taux = rep ? Math.round(r.signes.n / rep * 100) : null;
+  r.an = an;
+  return r;
+}
+function htmlDevisAccueil(now) {
+  var r = devisAccueil(now);
+  var ligne = function (k, nom) {
+    return '<span>' + nom + '</span><b class="num" data-accd="' + k + '">' + r[k].n +
+      (r[k].m ? ' · ' + eur(C.arr(r[k].m, 2)) : '') + '</b>';
+  };
+  return '<section class="carte acc-carte" id="acc-devis"><h2 class="acc-titre">Devis ' + r.an + '</h2>' +
+    (r.envoyes.n ? '<div class="acc-kv">' + ligne('envoyes', 'Envoyés') + ligne('signes', 'Signés') +
+      ligne('sansuite', 'Refusés ou sans suite') + ligne('attente', 'En attente de réponse') + '</div>' +
+      (r.taux != null ? '<div class="acc-taux"><span>Signés sur réponses</span><span class="acc-barre"><i style="width:' +
+        r.taux + '%"></i></span><b class="num" data-accd="taux">' + r.taux + '\u00a0%</b></div>' : '')
+      : '<p class="acc-petit">Aucun devis envoyé en ' + r.an + '.</p>') + '</section>';
+}
+function renderAujourdhui() {
+  var z = $('#aj-haut'); if (!z) return;
+  indexAJour();
+  var now = Date.now(), d = new Date(now);
+  $('#aj-date').textContent = majuscule(JOURS_LONGS[d.getDay()]) + ' ' + d.getDate() + ' ' + MOIS_NOMS[d.getMonth()];
+  z.innerHTML = htmlCaAccueil(caAccueil(now)) + htmlPrelevementsAccueil(now) + htmlArgentAccueil() +
+    htmlChantiersAccueil(now) + htmlDevisAccueil(now);
+  renderNotes();
 }
 
 /* Les chantiers en cours (A4) : tous ceux qui ne sont ni payés ni sans
@@ -231,58 +237,12 @@ function situationChantier(c, now, surAujourdhui) {
   }
   return { t: base, ton: '' };
 }
-/* Le mot du calendrier, sur la ligne du chantier (A2) : un jour posé dans les
-   trois jours — ce que disait Bientôt —, ou plus aucun jour posé devant alors
-   que le chantier n'est pas terminé — ce que disait « jours passés ». */
-function motCalendrier(c, now) {
-  var m = C.minuit(now);
-  var prochain = C.journeesPlacees(c).filter(function (x) { return x.d >= m; })[0];
-  if (prochain) {
-    var d = ecartJours(now, prochain.d);
-    if (d > 3) return '';
-    return d === 0 ? 'posé aujourd’hui' : d === 1 ? 'posé demain' : 'posé dans ' + d + ' j';
-  }
-  return C.enRetard(c, now) ? 'plus de jour posé' : '';
-}
 /* Les intertitres d'étape, ici et dans « Poser un chantier » de l'Agenda. */
 var NOMS_ETAPES = ['Infos et repérage', 'Devis', 'Travaux', 'Facture', 'Paiement'];
 function chantiersEnCours() {
   return C.filtre(A.chantiers, 'ouverts').slice().sort(function (a, b) {
     return C.etapeChantier(a) - C.etapeChantier(b) || entreeEtape(a) - entreeEtape(b);
   });
-}
-function lignesEnCours() {
-  var now = Date.now(), et = -1;
-  /* Ce qui est en retard se dit en rouge sur sa ligne aussi. */
-  var enRetard = {};
-  C.alertes(A.chantiers, A.cfg, now).forEach(function (a) {
-    if (C.TYPES_EN_RETARD.indexOf(a.type) >= 0) enRetard[a.chantier.id] = 1;
-  });
-  var h = '';
-  chantiersEnCours().forEach(function (c) {
-    var e = C.etapeChantier(c);
-    if (e !== et) { et = e; h += '<p class="aj-etape" data-etape="' + e + '">' + esc(NOMS_ETAPES[e] || '') + '</p>'; }
-    var s = situationChantier(c, now, true), m = C.montant(c), mot = motCalendrier(c, now);
-    var ton = enRetard[c.id] ? 'alerte' : s.ton;
-    h += '<button type="button" class="aj-ch" data-ajouvre="fiche:' + esc(c.id) + '" data-ajch="' + esc(c.id) + '">' +
-      '<span class="aj-txt"><b>' + esc(C.nomChantier(c)) + '</b>' +
-      (c.donneur || c.commune ? '<small>' + esc([c.donneur, c.commune].filter(Boolean).join(' · ')) + '</small>' : '') +
-      '<span class="aj-situ' + (ton ? ' aj-' + ton : '') + '">' + esc(s.t) +
-      (mot ? ' <span class="aj-mot">· ' + esc(mot) + '</span>' : '') + '</span></span>' +
-      '<span class="aj-droite">' + (m ? '<b class="num">' + eur(m) + '</b>' : '') + pointsEtape(c) + '</span>' +
-      '</button>';
-  });
-  return h;
-}
-
-/* Les prélèvements des charges fixes, séparés des tâches : on ne les fait
-   pas, on les voit venir. */
-function lignesPrelevements() {
-  return lignesVisibles(FIN.alertesCharges(A.charges, A.depenses, Date.now(), 7).map(function (a) {
-    return { cle: 'prelevement:' + a.charge.id + ':' + C.jourCle(a.date), picto: 'charges',
-      titre: (a.charge.libelle || 'Charge') + ' · ' + FIN.nomPeriodicite(a.charge.periodicite).toLowerCase(),
-      sous: a.texte, montant: C.nb(a.ttc), petit: jourCourt(a.date), ouvre: 'charges:' };
-  }));
 }
 
 /* Ce qu'une journée a fait, prestation par prestation : « Plantation 200
@@ -293,61 +253,6 @@ function faitsDeJournee(j) {
       ? ' ' + E.fmt(C.nb(p.quantite), C.nb(p.quantite) % 1 ? 2 : 0) + ' ' + C.courtUnite(C.uniteDe(p.travaux))
       : '');
   });
-}
-/* Les trois derniers jours : de quoi corriger hier sans ouvrir l'Agenda. Un
-   appui rouvre la fenêtre Ma journée sur ce jour-là. Une journée comptée
-   d'office y est aussi, avec son ○ tant qu'il n'a pas ouvert sa fiche : un
-   appui ouvre la fiche du jour, d'où on la précise. */
-function lignesDerniersJours() {
-  var now = Date.now(), h1 = C.ditHeures;
-  var l = (A.journees || []).filter(function (j) { return C.minuit(C.nb(j.date)) <= C.minuit(now); })
-    .map(function (j) { return { ts: C.nb(j.date), j: j }; })
-    .concat(journeesDOffice().map(function (o) { return { ts: C.minuit(o.d) + 12 * 3600000, o: o }; }));
-  return l.sort(function (a, b) { return b.ts - a.ts; }).slice(0, 3)
-    .map(function (x) {
-      if (x.o) {
-        return '<button type="button" class="aj-jour" data-ajouvre="jour:' + C.minuit(x.ts) + '">' +
-          '<span class="aj-txt"><b>' + esc(majuscule(jourCourt(x.ts, true)) + ' · ' +
-            C.nomChantier(x.o.chantier) + ' · ' + h1(x.o.heures)) + '</b>' +
-          '<small>' + (x.o.vu ? '' : '<span class="aj-o">○</span> ') +
-          'comptée d’office · un appui pour préciser</small></span></button>';
-      }
-      var j = x.j, c = j.chantier ? chantier(j.chantier) : null;
-      var faits = faitsDeJournee(j);
-      if (C.nb(j.trajet)) faits.push('+ ' + C.ditHeures(j.trajet) + ' de trajet');
-      return '<button type="button" class="aj-jour" data-ajouvre="journee:' + esc(j.id) + '">' +
-        '<span class="aj-txt"><b>' + esc(majuscule(jourCourt(j.date, true)) + ' · ' +
-          (c ? C.nomChantier(c) : (j.lieu || 'sans chantier')) + ' · ' + h1(C.heuresJournee(j))) + '</b>' +
-        (faits.length ? '<small>' + esc(faits.join(', ')) + '</small>' : '') + '</span></button>';
-    });
-}
-
-function renderAujourdhui() {
-  var z = $('#aj-haut'); if (!z) return;
-  indexAJour();
-  var d = new Date();
-  $('#aj-date').textContent = majuscule(JOURS_LONGS[d.getDay()]) + ' ' + d.getDate() + ' ' + MOIS_NOMS[d.getMonth()];
-  var ret = lignesVisibles(lignesRetard());
-  z.innerHTML = '<div id="aj-saisie">' + ligneSaisie() + '</div>' +
-    (ret.length ? blocAuj('retard', 'En retard', 'alerte',
-      '<div class="aj-zone">' + ret.map(ligneAuj).join('') + '</div>', ret.length)
-      : '<p class="aj-calme" id="aj-calme">Rien en retard.</p>');
-  var n = chantiersEnCours().length, pr = lignesPrelevements(), dj = lignesDerniersJours();
-  var au = lignesVisibles(lignesAutres());
-  $('#aj-bas').innerHTML =
-    (n ? blocAuj('encours', 'Chantiers en cours', '',
-      '<div class="aj-zone">' + lignesEnCours() + '</div>', n) : '') +
-    /* Le total, que l'ancien rappel donnait dès deux échéances. */
-    (pr.length ? blocAuj('prelevements', 'Prélèvements à venir', '',
-      '<div class="aj-zone aj-discrete">' + pr.map(ligneAuj).join('') + '</div>',
-      pr.length > 1 ? eur(pr.reduce(function (s, l) { return s + l.montant; }, 0)) : null) : '') +
-    blocAuj('jours', 'Derniers jours', '', '<div class="aj-zone aj-discrete">' + dj.join('') +
-      '<button type="button" class="aj-lien" data-ajouvre="agenda:">Tout l’historique dans l’Agenda' +
-      picto('chevron') + '</button></div>') +
-    (au.length ? '<details class="aj-autres" id="aj-autres"' + (A.autresOuverts ? ' open' : '') + '>' +
-      '<summary>Autres rappels (' + au.length + ')' + picto('chevron') + '</summary>' +
-      '<div class="aj-zone">' + au.map(ligneAuj).join('') + '</div></details>' : '');
-  renderNotes();
 }
 
 /* ------------------------------------------------- la bulle d'information
@@ -469,33 +374,20 @@ function oterBulleAuj() {
   }
 }
 
-/* Où mène chaque ligne. */
-var OUVRIR_AUJ = {
-  fiche: function (id) { ouvrirChantier(id); },
-  jour: function (ts) { ouvrirFicheJour(Number(ts)); },
-  sauvegarde: function () { allerModule('sauvegarde'); },
-  stock: function () { allerModule('stock'); },
-  vehicule: function () { allerModule('vehicule', 'echeancesv'); },
+/* Où mène chaque ligne de l'accueil : l'écran qui porte le détail. */
+var OUVRIR_ACCUEIL = {
+  mois: function () { A.moisArgent = null; allerModule('finances', 'finances'); },
   charges: function () { allerModule('finances', 'charges'); },
-  journee: function (id) { ouvrirJournee(id); },
-  agenda: function () { allerModule('calendrier', 'calendrier'); }
+  afacturer: function () { ouvrirGroupeChantiers(['faire']); },
+  attente: function () { ouvrirGroupeChantiers(['factures', 'faire']); },
+  g: function (cles) { ouvrirGroupeChantiers(cles.split(',')); }
 };
 function brancherAujourdhui() {
-  $('#aj-haut').addEventListener('click', function (e) {
-    if (e.target.closest('#aj-jour')) ouvrirJournee(null);
-  });
   $('#vue-accueil').addEventListener('click', function (e) {
-    var x = e.target.closest('[data-ajmasque]');
-    if (x) { masquer(x.dataset.ajmasque); return; }
-    var o = e.target.closest('[data-ajouvre]'); if (!o) return;
-    var k = o.dataset.ajouvre, i = k.indexOf(':');
-    OUVRIR_AUJ[k.slice(0, i)](k.slice(i + 1));
+    var o = e.target.closest('[data-acc]'); if (!o) return;
+    var k = o.dataset.acc, i = k.indexOf(':');
+    if (i < 0) OUVRIR_ACCUEIL[k](); else OUVRIR_ACCUEIL[k.slice(0, i)](k.slice(i + 1));
   });
-  /* « toggle » ne remonte pas : on l'écoute à la descente. Déplié, le bloc
-     le reste tant que l'application est ouverte. */
-  $('#vue-accueil').addEventListener('toggle', function (e) {
-    if (e.target.id === 'aj-autres') A.autresOuverts = e.target.open;
-  }, true);
   brancherNotes();
 }
 

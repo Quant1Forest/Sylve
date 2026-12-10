@@ -40,7 +40,9 @@ const ATTENDUS = ['+ depense › trois lignes, Autre ouvert', 'argent › année
   /* Lot f : Mes notes et ses trois gestes, Sauvegarde, Corbeille, Financier, l'essai des tranches. */
   'notes › faits dépliés et découpe proposée', 'notes › un élément en correction',
   'sauvegarde › état en rouge, copies dépliées', 'corbeille › avec un élément',
-  'réglages › entreprise, financier et tranches', 'argent › déclarations, une tranche en essai'];
+  'réglages › entreprise, financier et tranches', 'argent › déclarations, une tranche en essai',
+  /* 4.99.1 : l'Accueil. */
+  'accueil › cinq blocs'];
 
 function trouverChrome() {
   const candidats = [
@@ -235,9 +237,10 @@ function parcours() {
          sont celles du module d'avant. */
       if (barres[i] !== 'aujourdhui') await pastilles('barre ' + barres[i]);
     }
-    /* Aujourd'hui du lot r1 : les autres rappels dépliés. */
+    /* L'Accueil de la 4.99.1, ses cinq blocs remplis (tous les chiffres du
+       carnet de démonstration sont longs). */
     $('#barre [data-barre="aujourdhui"]').click(); await pause(400);
-    if ($('#aj-autres')) { $('#aj-autres').open = true; await pause(150); mesurer('aujourdhui › autres rappels dépliés'); }
+    if ($('#acc-ca') && $('#acc-devis')) mesurer('accueil › cinq blocs');
     /* Argent du lot d1 : Mois avec ses plis ouverts (histogramme, lignes de
        TVA, barres), puis chaque pastille d'Année, plis ouverts aussi —
        Déclarations comprise. */

@@ -322,13 +322,13 @@ function picto(nom) {
 /* Quatre onglets en bas, le + au milieu. Chacun ouvre l'écran d'arrivée de
    son module : Chantiers la liste, Agenda le calendrier, Argent le mois. */
 var BARRE = {
-  aujourdhui: { nom: 'Aujourd’hui', picto: 'jour' },
+  aujourdhui: { nom: 'Accueil', picto: 'jour' },
   chantiers: { nom: 'Chantiers', picto: 'carnet', module: 'chantiers' },
   agenda: { nom: 'Agenda', picto: 'calendrier', module: 'calendrier' },
   argent: { nom: 'Argent', picto: 'finances', module: 'finances' }
 };
 var ONGLET_DE_MODULE = { chantiers: 'chantiers', calendrier: 'agenda', finances: 'argent' };
-var TITRES_VUE = { accueil: 'Aujourd’hui', reglages: 'Réglages',
+var TITRES_VUE = { accueil: 'Accueil', reglages: 'Réglages',
   chantier: 'Chantier', fichech: 'Fiche sécurité' };
 
 /* Trois sortes d'écrans, qui ne remontent pas de la même façon :
@@ -376,7 +376,7 @@ function parentEcran() {
   if (t === 'racine' || t === 'barre') return null;
   if (t === 'fixe') return { nom: e.vue === 'fichech' && A.fchDeFiche ? 'Fiche' : 'Chantiers' };
   var p = A.pile[A.pile.length - 1];
-  if (!p) return { nom: 'Aujourd’hui' };
+  if (!p) return { nom: 'Accueil' };
   return p.menu ? { menu: true, nom: 'Le reste de Sylve' } : { nom: titreEcran(p) };
 }
 

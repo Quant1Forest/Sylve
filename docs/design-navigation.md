@@ -440,6 +440,37 @@ l'Agenda (lot r1)*.
   `vue-notes`, une seule vue donc aucune pastille) ; la zone garde son
   identifiant `#aj-notes`. Retour « ← ☰ » comme les autres écrans du menu.
 
+### L'Accueil (4.99.1)
+
+Aujourd'hui devient l'**Accueil** : « un genre accueil de mon entreprise »,
+général, sans détail financier (la TVA reste dans Argent). Maquette
+`maquettes/aujourdhui-synthese.html`, version 2, validée le 10/12 ; il pourra
+s'enrichir au fil de l'eau. La barre garde sa place et sa clé
+(`data-barre="aujourdhui"`, vue `accueil`) ; seul le mot change, dans la
+barre et le bandeau.
+
+- **Ordre** (`renderAujourdhui`, `aujourdhui.js`) : date · Chiffre d'affaires
+  de l'année (`#acc-ca` : le facturé hors débours, l'écart à l'an dernier à
+  la même date, prestation et vente, ce mois-ci) · Prélèvements à venir
+  (`#acc-prel`, 7 jours, `FIN.alertesCharges`, total au-delà d'une ligne) ·
+  L'argent qui attend (`#acc-argent`, à facturer et facturé pas encore payé,
+  les mêmes chiffres qu'Argent ▸ Mois ▸ À ce jour, `chiffresAJour()`) ·
+  Chantiers (`#acc-chantiers`, quatre tuiles : en travaux, à programmer,
+  devis en attente, payés dans l'année) · Devis de l'année (`#acc-devis` :
+  envoyés, signés, refusés ou sans suite, en attente, taux signés sur
+  réponses).
+- **Chaque bloc mène au détail** (`data-acc`, `OUVRIR_ACCUEIL`) : Ce mois-ci
+  → Argent ▸ Mois ; un prélèvement → Argent ▸ Dépenses, bloc Charges fixes ;
+  à facturer et les tuiles → le groupe de Chantiers (`ouvrirGroupeChantiers`).
+- **Retirés le 10/12, à sa demande** : la ligne Ma journée (+ ▸ Ma journée),
+  En retard (Chantiers ▸ À faire maintenant), Chantiers en cours (Chantiers),
+  Derniers jours (l'Agenda), Autres rappels (☰ ▸ Sauvegarde, Stock, Véhicule),
+  le × des lignes. Le temps passé n'y est pas : il facture parfois à la tâche.
+  Mes notes restent dans le ☰. La bulle d'information reste.
+- **Preuve** : les tableaux du lot 5b et du lot r1 de
+  `docs/inventaire-ecrans.md` disent l'endroit actuel de chaque élément, et
+  entre parenthèses où il était jusqu'en 4.99.0.
+
 ### Mes notes, Sauvegarde et Corbeille (lot f, 4.98.0)
 
 - **Mes notes** : les éléments cochés se replient sous « N faits »

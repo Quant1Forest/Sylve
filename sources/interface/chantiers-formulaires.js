@@ -224,7 +224,7 @@ function ouvrirEnteteCh() {
     sauverChantiers().then(function () {
       fermerModale(); renderCarnet(); renderAccueil(); renderRendements(); renderCalendrier();
       ouvrirChantier(c.id);
-      toast('Chantier créé : il est dans Chantiers ▸ Devis, et dans Aujourd’hui (« Devis à faire »).');
+      toast('Chantier créé : il est dans Chantiers ▸ Devis.');
     });
   });
 }

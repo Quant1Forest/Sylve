@@ -219,6 +219,12 @@ async function appuyerLigne(t, cle) {
   await t.pause(400);
   return !!b;
 }
+/* 4.99.1 : ce que disait En retard d'Aujourd'hui se lit sur la ligne du
+   chantier, dans la liste de Chantiers. */
+async function ligneListe(t, id) {
+  await parBarre(t, 'chantiers');
+  return t.texte('#liste-chantiers [data-chouvrir="' + id + '"]') || '';
+}
 async function plusNote(t) {
   t.clic('#barre [data-barre="plus"]'); await t.pause(200);
   t.clic('#modale [data-plus="note"]'); await t.pause(300);
@@ -283,7 +289,7 @@ scenario('Ma journée : rendement par prestation et temps porté au chantier', a
       lignes: [{ travail: 'PLANT', unite: 'plant', quantite: 1200, prix: 1.1 }],
       temps: [], maj: Date.now() }]
   }));
-  t.clic('#aj-jour'); await t.pause(300);
+  await ouvrirMaJournee(t);
   t.choisir('#mj-ch', 'c1');
   t.choisir('[data-pstt="0"]', 'PLANT');
   t.saisir('[data-pstq="0"]', '200');
@@ -378,12 +384,12 @@ scenario('Sauvegarde : le rappel compte toutes les données', async () => {
     module: 'entreprise', export: Date.now() - 45 * 86400000,
     chantiers: [{ id: 'c1', nom: 'Vaux', statut: 'encours', lignes: [], temps: [], maj: Date.now() }]
   }));
-  /* Lot 5b : le rappel est la dernière ligne d'En retard d'Aujourd'hui (B1). */
-  verifierVrai('le rappel est sur Aujourd’hui', ligneAuj(t, 'sauvegarde'));
-  verifierVrai('il dit ce qu\'il y a à sauvegarder', /chantier/.test(texteLignes(t, 'sauvegarde')));
-  await appuyerLigne(t, 'sauvegarde');
-  /* Lot f : la Sauvegarde a son écran, sorti des Réglages. */
-  verifier('il ouvre l’écran Sauvegarde', 'vue-sauvegarde', vueActive(t));
+  /* 4.99.1 : l'Accueil ne porte plus le rappel (demande du 10/12) ; l'écran
+     Sauvegarde le dit, en rouge passé un mois. */
+  verifierVrai('l’Accueil ne le porte plus', !t.$('#vue-accueil [data-ajcle]'));
+  await parMenu(t, 'sauvegarde');
+  verifier('le ☰ ouvre l’écran Sauvegarde', 'vue-sauvegarde', vueActive(t));
+  verifierVrai('qui dit que la dernière remonte à un mois, en rouge', /il y a 1 mois/.test(t.texte('#s-etat')) && !!t.$('#s-etat .sv-vieux'));
   verifierVrai('qui dit ce que le fichier emportera', /emportera 1 chantier/.test(t.texte('#s-etat')));
   verifier('aucune erreur', [], t.erreurs);
 });
@@ -409,16 +415,12 @@ scenario('Bandeau : la flèche ne paraît qu’au second niveau, et nomme où el
   t.clic('#b-retour'); await t.pause(250);
   verifier('elle ramène au carnet', 'vue-carnet', vueActive(t));
   /* Elle était masquée hors d'une partie ; il l'a demandée partout le 23
-     août : « comme ça j'ai les deux possibilités ». Un écran ouvert depuis une
-     ligne d'Aujourd'hui y remonte — la tuile Cubage de l'accueil, qui servait
-     d'exemple, est partie au lot 5b ; « À recommander » mène au Stock. */
+     août. Depuis la 4.99.1, l'Accueil ne mène qu'à des écrans de la barre :
+     pas de flèche au bout. */
   await parBarre(t, 'aujourdhui');
-  verifierVrai('la ligne À recommander est là', await appuyerLigne(t, 'stock'));
-  verifier('elle ouvre le stock', 'vue-stock2', vueActive(t));
-  verifier('elle est là dans le stock', false, ret().hidden);
-  verifierVrai('et elle y vise Aujourd’hui', /Aujourd’hui/.test(ret().textContent));
-  t.clic('#b-retour'); await t.pause(250);
-  verifier('où elle ramène bien', 'vue-accueil', vueActive(t));
+  t.clic('#acc-ca [data-acc="mois"]'); await t.pause(300);
+  verifier('Ce mois-ci ouvre Argent', 'vue-finances', vueActive(t));
+  verifierVrai('un écran de la barre : pas de flèche', ret().hidden);
   /* Ouvert par le ☰, un outil y ramène : la flèche montre le ☰. */
   await parBarre(t, 'agenda');
   await parMenu(t, 'bois');
@@ -694,10 +696,10 @@ scenario('Accueil : des pictogrammes dessinés, plus des caractères de rempliss
   const t = await ouvrir(Object.assign({}, VIDE, { export: Date.now() - 45 * 86400000,
     chantiers: [{ id: 'c1', nom: 'Vaux', statut: 'devis', aDevis: true, lignes: [], temps: [], maj: Date.now() },
       { id: 'c2', nom: 'Combe', statut: 'termine', dateFin: Date.now() - 5 * 86400000, lignes: [], temps: [], maj: Date.now() }] }));
-  const pics = t.$$('#vue-accueil .aj-pic');
-  verifierVrai('Aujourd’hui porte des pictogrammes (' + pics.length + ')', pics.length >= 3);
-  verifierVrai('tous au trait', pics.every(p => p.querySelector('svg.pic')));
-  verifierVrai('sans caractère de remplissage', pics.every(p => !/[▤▥▦▧▨▩☀⚙]/.test(p.textContent)));
+  /* 4.99.1 : l'Accueil n'a plus de lignes à pictogramme ; il ne porte
+     toujours aucun caractère de remplissage. */
+  verifierVrai('l’Accueil est là', !!t.$('#acc-ca'));
+  verifierVrai('sans caractère de remplissage', !/[▤▥▦▧▨▩☀⚙]/.test(t.texte('#vue-accueil')));
   t.clic('#b-menu'); await t.pause(200);
   const tuiles = t.$$('#modale [data-menu]');
   /* Dix depuis le lot r1 : Mes notes y est entrée. */
@@ -1545,30 +1547,25 @@ scenario('Accueil : ce qui va être prélevé se voit dès l’ouverture', async
   const ch = (id, per, d) => ({ id, libelle: 'Charge ' + id, ttc: 100, periodicite: per,
     categorie: 'ASSUR', taux: 0, debut: d.getTime(), jour: d.getDate(), moisReference: d.getMonth() });
 
-  /* Lot 5b : un bloc « Prélèvements à venir », séparé des tâches, une ligne
-     par échéance, sur sept jours. Une échéance annuelle garde ses quatorze
-     jours de préavis : l'horizon avance, il ne raccourcit jamais. */
+  /* Lot 5b : un bloc « Prélèvements à venir », une ligne par échéance, sur
+     sept jours. Une échéance annuelle garde ses quatorze jours de préavis :
+     l'horizon avance, il ne raccourcit jamais. 4.99.1 : juste sous le
+     chiffre d'affaires de l'Accueil (demande du 10/12). */
   const vide = await ouvrir(VIDE);
-  verifier('sans charge, rien ne s’affiche', null, vide.$('#aj-prelevements'));
+  verifierVrai('sans charge, le bloc le dit', /Aucun prélèvement dans les 7 jours/.test(vide.texte('#acc-prel')));
 
   const t = await ouvrir(Object.assign({}, VIDE, {
     charges: [ch('a', 'mensuel', dans(1)), ch('b', 'annuel', dans(6)), ch('c', 'trimestriel', dans(3)),
       ch('d', 'mensuel', dans(5)), ch('e', 'mensuel', dans(9)), ch('f', 'annuel', dans(12))]
   }));
-  const z = t.$('#aj-prelevements');
-  verifierVrai('le bloc est là', z);
-  verifier('une ligne par échéance proche, la plus proche d’abord',
-    ['prelevement:a', 'prelevement:c', 'prelevement:d', 'prelevement:b', 'prelevement:f'],
-    lignesAuj(t, 'prelevement:').map(l => l.dataset.ajcle.split(':').slice(0, 2).join(':')));
-  verifierVrai('la mensuelle à cinq jours y entre (sept jours, plus trois)', ligneAuj(t, 'prelevement:d:' +
-    t.w.BCC.jourCle(dans(5).getTime())));
-  verifierVrai('celle à neuf jours n’y est pas', !lignesAuj(t, 'prelevement:e:').length);
-  verifierVrai('avec le total', /500/.test(t.texte('#aj-prelevements .aj-sous')));
-  verifierVrai('et la plus proche dit quand', /demain/.test(texteLignes(t, 'prelevement:a:')));
-  verifierVrai('chacune nommée en clair', /Charge a/.test(texteLignes(t, 'prelevement:a:')));
-  verifier('séparé des tâches : ni En retard ni Bientôt', [null, null],
-    [t.$('#aj-retard [data-ajcle^="prelevement"]'), t.$('#aj-bientot [data-ajcle^="prelevement"]')]);
-  await appuyerLigne(t, lignesAuj(t, 'prelevement:a:')[0].dataset.ajcle);
+  verifier('juste sous le chiffre d’affaires', 'acc-prel', t.$('#acc-ca').nextElementSibling.id);
+  const lignes = t.$$('#acc-prel [data-accp]');
+  verifier('une ligne par échéance proche, la plus proche d’abord ; la mensuelle à neuf jours n’y est pas',
+    ['a', 'c', 'd', 'b', 'f'], lignes.map(l => l.dataset.accp));
+  verifier('avec le total', sansBlancs(d1Eur(t, 500)), accN(t, 'prelevements'));
+  verifierVrai('et la plus proche dit quand', /Demain/.test(lignes[0].textContent));
+  verifierVrai('chacune nommée en clair', /Charge a/.test(lignes[0].textContent));
+  lignes[0].click(); await t.pause(400);
   verifier('un appui mène aux Dépenses d’Argent', 'vue-depenses', vueActive(t));
   verifier('défilées jusqu’au bloc Charges fixes', 'dep-charges', defile(t));
   verifier('aucune erreur', [], t.erreurs.concat(vide.erreurs));
@@ -1794,21 +1791,21 @@ scenario('Devis en attente : c’est la validité qui appelle, et l’accueil qu
   /* Valable trente jours, édité il y a trente jours : c'est le jour (lot r1b,
      plus de préavis). */
   const t = await ouvrir(Object.assign({}, VIDE, { chantiers: [Object.assign(devis('c1', 'Vaux', 30, null), { validiteJours: 30 })] }));
-  /* Lot 5b : la ligne « Relancer le devis ? » de Bientôt. */
-  verifierVrai('Aujourd’hui annonce le devis en attente',
-    /Relancer le devis/.test(texteLignes(t, 'relancer:c1')));
-  verifierVrai('il est nommé', /Vaux/.test(texteLignes(t, 'relancer:c1')));
-  verifierVrai('et l’avis parle de validité, pas du jour de l’envoi',
-    /valable/.test(texteLignes(t, 'relancer:c1')));
+  /* 4.99.1 : plus sur l'Accueil ; Chantiers ▸ À faire maintenant le range,
+     et sa ligne dit pourquoi. */
+  let l = await ligneListe(t, 'c1');
+  verifierVrai('Chantiers le range dans À faire maintenant', groupeB2(t, 'faire').indexOf('c1') >= 0);
+  verifierVrai('il est nommé', /Vaux/.test(l));
+  verifierVrai('et l’avis parle de validité, pas du jour de l’envoi', /valable/.test(l));
 
   /* Le même devis avec un an de validité : rien à relancer aujourd'hui. */
   const loin = await ouvrir(Object.assign({}, VIDE, { chantiers: [devis('c1', 'Vaux', 85, 12)] }));
-  verifier('un devis encore largement valable ne remonte pas',
-    '', texteLignes(loin, 'relancer:'));
+  await parBarre(loin, 'chantiers');
+  verifierVrai('un devis encore largement valable ne remonte pas', groupeB2(loin, 'faire').indexOf('c1') < 0);
 
   /* Passée la date, l'avis durcit. */
   const fini = await ouvrir(Object.assign({}, VIDE, { chantiers: [devis('c1', 'Vaux', 200, 3)] }));
-  verifierVrai('un devis expiré le dit', /expiré/.test(texteLignes(fini, 'relancer:c1')));
+  verifierVrai('un devis expiré le dit', /expiré/.test(await ligneListe(fini, 'c1')));
 
   /* Sans validité saisie, la validité par défaut des réglages (30 j) :
      envoyé il y a quarante jours, il a expiré il y a dix. */
@@ -1816,15 +1813,10 @@ scenario('Devis en attente : c’est la validité qui appelle, et l’accueil qu
     chantiers: [{ id: 'c1', nom: 'Vaux', statut: 'envoye', aDevis: true, lignes: [], temps: [],
       dateEnvoi: ilYa(40), maj: ilYa(40) }]
   }));
-  verifierVrai('faute de validité, celle des réglages parle',
-    /devis expiré le/.test(texteLignes(sansVal, 'relancer:c1')));
-
-  /* Chassé d'un doigt, il s'efface jusqu'au lendemain. */
-  t.clic('[data-ajmasque="relancer:c1"]'); await t.pause(200);
-  verifier('un appui sur la croix le masque', '', texteLignes(t, 'relancer:'));
+  verifierVrai('faute de validité, celle des réglages parle', /devis expiré le/i.test(await ligneListe(sansVal, 'c1')));
   /* Un devis à relancer mène à sa fiche : c'est là qu'on relance. */
-  verifierVrai('et la ligne, quand elle est là, ouvre la fiche', await appuyerLigne(sansVal, 'relancer:c1') &&
-    vueActive(sansVal) === 'vue-chantier');
+  sansVal.clic('#liste-chantiers [data-chouvrir="c1"]'); await sansVal.pause(400);
+  verifier('et la ligne ouvre la fiche', 'vue-chantier', vueActive(sansVal));
   verifier('aucune erreur', [], t.erreurs.concat(loin.erreurs, fini.erreurs, sansVal.erreurs));
 });
 
@@ -2120,26 +2112,18 @@ scenario('Entreprise : chaque bulle d’« Où j’en suis » a son endroit, et 
   verifier('plus d’écran Mon entreprise', null, t.$('#vue-entreprise'));
   /* Journées à planifier : une posée sur quatre estimées, il en reste trois.
      Devis signés : la même ligne, signé veut dire à programmer. */
-  /* Lot r1 : « À programmer » est parti d'Aujourd'hui (retrait accepté le
-     03/11) ; le devis signé se lit sur sa ligne de Chantiers en cours, à
-     l'étape Travaux, et l'estimation reste dans la fiche. */
-  verifierVrai('le devis signé → Chantiers en cours, « … à programmer »',
-    /· à programmer/.test(t.texte('#aj-encours [data-ajch="c1"]') || ''));
-  verifierVrai('plus de « N j à placer » sur Aujourd’hui', !/à placer/.test(t.texte('#vue-accueil')));
-  verifierVrai('chantiers en cours → leur bloc', /Les Essarts/.test(t.texte('#aj-encours')));
-  /* Factures en attente, et combien en retard : la ligne Facture impayée,
-     avec ce qu'en disait la bulle et « À traiter » — nom, montant, ancienneté,
+  /* 4.99.1 : l'Accueil les compte, tuile par tuile ; la ligne de chaque
+     chantier est dans Chantiers. */
+  verifier('le devis signé et le chantier en cours ont leur tuile', ['1', '1'],
+    ['programmer', 'travaux'].map(k => t.texte('#acc-chantiers [data-acct="' + k + '"] b')));
+  verifierVrai('plus de « N j à placer » sur l’Accueil', !/à placer/.test(t.texte('#vue-accueil')));
+  verifierVrai('la facture en retard : l’Accueil dit « dont 1 impayée »', /dont 1 impayée/.test(t.texte('#acc-argent')));
+  verifierVrai('le devis signé → Chantiers, « … à programmer »', /· à programmer/.test(await ligneListe(t, 'c1')));
+  verifierVrai('chantiers en cours → leur groupe', groupeB2(t, 'travaux').indexOf('c2') >= 0);
+  /* Factures en attente, et combien en retard : la ligne d'À faire
+     maintenant, avec ce qu'en disait la bulle — nom, montant, ancienneté,
      donneur d'ordre. */
-  const imp = texteLignes(t, 'impaye:c3');
-  verifierVrai('facture en retard → En retard « Facture impayée »', /Facture impayée/.test(imp));
-  verifierVrai('nommée', /Montjoie/.test(imp));
-  verifierVrai('avec son montant, qui ne se coupe pas',
-    /1 800 €/.test(lignesAuj(t, 'impaye:c3')[0].textContent));
-  verifierVrai('depuis combien de temps', /70 j/.test(imp));
-  verifierVrai('et par qui il passe', /Cabinet Dubois/.test(imp));
-  /* « 1 en retard » : une seule facture parmi les lignes d'En retard (la
-     sauvegarde, jamais faite ici, en est une autre). */
-  verifier('une seule facture en retard', 1, t.$$('#aj-retard [data-ajcle^="impaye:"]').length);
+  verifier('une seule facture en retard', ['c3'], groupeB2(t, 'faire'));
   /* « À traiter » du carnet garde l'impayé, avec les mêmes mots qu'avant. */
   const at = (t.$('[data-groupe="faire"] [data-chouvrir="c3"]') || {}).textContent || '';
   verifierVrai('« À traiter » le nomme toujours', /Montjoie/.test(at) && /1 800/.test(at) &&
@@ -2160,8 +2144,8 @@ scenario('Entreprise : chaque bulle d’« Où j’en suis » a son endroit, et 
   verifierVrai('le chiffre d’affaires de la bulle (' + eur(ca) + ') dans Argent ▸ Année',
     !ca || sansBlancs(t.texte('#ana-corps')).indexOf(sansBlancs(eur(ca) + 'facturé HT')) >= 0);
   /* Chaque ligne mène quelque part : l'impayé à sa fiche. */
-  await parBarre(t, 'aujourdhui');
-  await appuyerLigne(t, 'impaye:c3');
+  await parBarre(t, 'chantiers');
+  t.clic('#liste-chantiers [data-groupe="faire"] [data-chouvrir="c3"]'); await t.pause(400);
   verifierVrai('la ligne de l’impayé ouvre sa fiche', t.$('#vue-chantier').classList.contains('actif'));
   verifierVrai('et c’est la bonne', /Montjoie/.test(t.texte('#vue-chantier')));
   verifier('aucune erreur', [], t.erreurs);
@@ -4115,9 +4099,9 @@ scenario('Alertes : « il y a 40 jours » ne dépend pas de l’heure qu’il es
   const tot = await ouvrir(Object.assign({}, VIDE, { chantiers: [devis(ilYaA(30, 0, 1))] }));
   const tard = await ouvrir(Object.assign({}, VIDE, { chantiers: [devis(ilYaA(30, 23, 59))] }));
   verifierVrai('envoyé juste après minuit il y a 30 jours : échéance aujourd’hui',
-    /valable jusqu’à aujourd’hui/.test(texteLignes(tot, 'relancer:c1')));
+    /valable jusqu’à aujourd’hui/.test(await ligneListe(tot, 'c1')));
   verifierVrai('envoyé juste avant minuit : aujourd’hui aussi',
-    /valable jusqu’à aujourd’hui/.test(texteLignes(tard, 'relancer:c1')));
+    /valable jusqu’à aujourd’hui/.test(await ligneListe(tard, 'c1')));
 
   /* L'indicateur de sauvegarde comptait de la même façon : une copie faite
      hier à 23 h et relue ce matin annonçait « aujourd'hui », ce qui est
@@ -4147,9 +4131,11 @@ scenario('Notes de mise à jour : chaque lien mène au module qui porte la vue',
     t.clic('#c-notes-maj [data-notevue="' + v + '"]'); await t.pause(300);
     const section = t.$('#vue-' + v);
     verifierVrai(v + ' : la vue s’ouvre', section && section.classList.contains('actif'));
-    /* Un module d'une seule vue n'a pas de pastille : la vue ouverte suffit. */
-    verifierVrai(v + ' : son module la porte en onglet',
-      !!t.$('#onglets button[data-vue="' + v + '"]') || !t.$('#onglets button'));
+    /* Un module d'une seule vue n'a pas de pastille : la vue ouverte suffit.
+       L'Accueil (4.99.1) n'est d'aucun module : la barre le marque. */
+    verifierVrai(v + ' : son module la porte en onglet', v === 'accueil'
+      ? ongletMarque(t).join() === 'aujourdhui'
+      : !!t.$('#onglets button[data-vue="' + v + '"]') || !t.$('#onglets button'));
   }
   verifier('aucune erreur', [], t.erreurs);
 });
@@ -4394,14 +4380,15 @@ scenario('Réglages : on ressort par où l’on est entré', async () => {
   await parBarre(t, 'aujourdhui');
   verifierVrai('on est bien sur l’accueil', t.$('#vue-accueil').classList.contains('actif'));
 
-  await appuyerLigne(t, 'sauvegarde');
+  /* 4.99.1 : l'Accueil n'a plus de ligne de sauvegarde ; on y entre par le ☰. */
+  await parMenu(t, 'sauvegarde');
   verifierVrai('la Sauvegarde s’ouvre', t.$('#vue-sauvegarde').classList.contains('actif'));
-  verifierVrai('la flèche nomme Aujourd’hui', /Aujourd’hui/.test(t.texte('#b-retour')));
   t.clic('#b-retour'); await t.pause(350);
   verifierVrai('et le retour ramène à l’accueil',
     t.$('#vue-accueil').classList.contains('actif'));
   verifier('plus d’écran « Mon entreprise » où se perdre', null, t.$('#vue-entreprise'));
-  verifierVrai('sans ouvrir le ☰ : on n’y était pas entré par lui', t.$('#modale').hidden);
+  verifierVrai('le ☰ rouvert par-dessus : on y était entré par lui', !t.$('#modale').hidden);
+  t.clic('#modale-x'); await t.pause(150);
 
   /* Entré depuis un module, on y redescend — le comportement d'origine. */
   await parBarre(t, 'chantiers');
@@ -4882,14 +4869,18 @@ scenario('Bilan : une bulle d’un seul chantier ouvre sa fiche, plusieurs ouvre
     chantiers: [ch('a', 'encours'), ch('b', 'encours'), ch('c', 'accepte')]
   }));
   await t.pause(300);
-  verifier('une ligne par chantier en cours', ['fiche:a', 'fiche:b', 'fiche:c'],
-    t.$$('#aj-encours [data-ajouvre]').map(b => b.dataset.ajouvre).sort());
-  t.clic('#aj-encours [data-ajouvre="fiche:c"]'); await t.pause(400);
+  /* 4.99.1 : les tuiles de l'Accueil comptent, la tuile mène au groupe, la
+     ligne à la fiche. */
+  verifier('les tuiles de l’Accueil les comptent', ['2', '1'],
+    ['travaux', 'programmer'].map(k => t.texte('#acc-chantiers [data-acct="' + k + '"] b')));
+  t.clic('#acc-chantiers [data-acct="programmer"]'); await t.pause(400);
+  verifier('la tuile mène à leur groupe de Chantiers', ['a', 'b', 'c'], groupeB2(t, 'travaux').sort());
+  t.clic('#liste-chantiers [data-chouvrir="c"]'); await t.pause(400);
   verifierVrai('le devis signé : sa fiche s’ouvre',
     t.$('#vue-chantier').classList.contains('actif'));
   verifierVrai('et c’est la sienne', /Client c/.test(t.texte('#vue-chantier')));
-  await parBarre(t, 'aujourdhui');
-  t.clic('#aj-encours [data-ajouvre="fiche:b"]'); await t.pause(400);
+  await parBarre(t, 'chantiers');
+  t.clic('#liste-chantiers [data-chouvrir="b"]'); await t.pause(400);
   verifierVrai('un chantier en cours parmi deux : sa fiche aussi', /Client b/.test(t.texte('#vue-chantier')));
 
   /* La liste filtrée de la bulle « en cours » : le filtre du carnet. */
@@ -6212,19 +6203,18 @@ scenario('Journée d’office : un jour posé et confirmé qui passe compte 8 h,
   verifier('temps passé du chantier terminé : une journée', 1, C0.tempsPasse(ch('c2'), A0().cfg));
   verifier('prix par journée : le montant sur cette journée', 800, C0.prixJour(ch('c2'), A0().cfg));
   verifier('et la fiche dit le même prix', 800, C0.troisChiffres(ch('c2'), A0().cfg).parJour);
-  /* Le ○ : dans la grille, la légende, Derniers jours, la fiche ▸ Travaux. */
+  /* Le ○ : dans la grille, la légende, la fiche ▸ Travaux (Derniers jours
+     d'Aujourd'hui jusqu'en 4.99.0). */
   let c = await caseDuJour(t, j(-3));
   verifierVrai('la case est « fait », avec un ○', /st-travaille/.test(c.className) && c.querySelector('.cal-o'));
   verifierVrai('la légende dit le ○', /comptée d’office \(8 h\)/.test(t.texte('#cal-leg2')));
   verifierVrai('« Ce mois-ci » le dit', /Dégagement Martin · 8 h/.test(t.texte('#cal-histo')) || new Date(j(-3)).getMonth() !== new Date(A0().calMois).getMonth());
-  await parBarre(t, 'aujourdhui');
-  const dj = t.$('#aj-jours [data-ajouvre="jour:' + C0.minuit(j(-3)) + '"]');
-  verifierVrai('Derniers jours la montre, avec son ○', dj && /○/.test(dj.textContent) && /comptée d’office/.test(dj.textContent));
+  verifierVrai('l’Accueil ne la montre plus : c’est l’Agenda (10/12)', !t.$('#aj-jours'));
   t.w.BCUI._ouvrirChantier('c1', 'travaux'); await t.pause(350);
   verifierVrai('la fiche ▸ Travaux aussi', /○ comptée d’office/.test(t.texte('#vue-chantier')));
   /* Ouvrir la fiche du jour efface le ○. */
-  await parBarre(t, 'aujourdhui');
-  t.clic('#aj-jours [data-ajouvre="jour:' + C0.minuit(j(-3)) + '"]'); await t.pause(500);
+  await parBarre(t, 'agenda');
+  await cliquerJour(t, j(-3), 500);
   verifierVrai('un appui ouvre la fiche du jour', /Comptée d’office : 8 h sur Dégagement Martin/.test(t.texte('#fj-office') || ''));
   verifier('ouverte, le ○ s’efface : la pose est marquée vue', true,
     ((t.stock('chantiers') || [])[0].jours || []).filter(x => C0.jourCle(x.d) === C0.jourCle(j(-3)))[0].vu);
@@ -6356,10 +6346,10 @@ scenario('Devis r1b : en retard le jour de l’échéance, pas la veille ; valid
   t.clic('#dv-ok'); await t.pause(450);
   c = (t.stock('chantiers') || []).filter(x => x.id === 'c2')[0];
   verifier('les mois restent en base, pas de jours inventés', [3, null], [c.validiteDevis, c.validiteJours == null ? null : c.validiteJours]);
-  /* En retard sur Aujourd'hui : le jour même, pas la veille. */
-  await parBarre(t, 'aujourdhui');
-  verifierVrai('échu ce jour : dans En retard', ligneAuj(t, 'relancer:dz') && /valable jusqu’à aujourd’hui/.test(ligneAuj(t, 'relancer:dz').textContent));
-  verifierVrai('échu demain : pas encore', !ligneAuj(t, 'relancer:dv'));
+  /* À faire maintenant : le jour même, pas la veille. */
+  const lz = await ligneListe(t, 'dz');
+  verifierVrai('échu ce jour : dans À faire maintenant', groupeB2(t, 'faire').indexOf('dz') >= 0 && /valable jusqu’à aujourd’hui/.test(lz));
+  verifierVrai('échu demain : pas encore', groupeB2(t, 'faire').indexOf('dv') < 0);
   /* Le réglage : nouveau nom, nouvelle clé, l'ancienne gardée. */
   verifier('le réglage s’appelle « Validité des devis par défaut (jours) »', 'Validité des devis par défaut (jours)',
     t.texte('label[for="r-rd"]'));
@@ -6580,9 +6570,11 @@ scenario('Liste Chantiers r1b : À faire maintenant = En retard ; jours passés 
   verifierVrai('son titre', /^Facturés · attendent le paiement/.test(t.texte('#liste-chantiers [data-groupe="factures"] h2') || ''));
   verifier('le devis encore valable reste dans Devis', ['dok'], groupeB2(t, 'devis'));
   verifierVrai('le devis échu dit pourquoi', /Devis valable jusqu’à aujourd’hui/.test(t.texte('[data-groupe="faire"] [data-chouvrir="dz"]') || ''));
-  await parBarre(t, 'aujourdhui');
-  const enRetard = t.$$('#aj-retard [data-ajcle]').map(l => l.dataset.ajcle.split(':')[1]).sort();
-  verifier('les mêmes que En retard d’Aujourd’hui', ['dexp', 'dz', 'fac', 'fechu'], enRetard);
+  /* L'Accueil n'a plus d'En retard (4.99.1) : la liste partagée reste la
+     source, celle que lisait Aujourd'hui. */
+  const enRetard = t.w.BCC.alertes(t.stock('chantiers'), {}, Date.now())
+    .filter(a => t.w.BCC.TYPES_EN_RETARD.indexOf(a.type) >= 0).map(a => a.chantier.id).sort();
+  verifier('les mêmes que les alertes d’En retard', ['dexp', 'dz', 'fac', 'fechu'], enRetard);
   verifier('une seule liste de types, partagée', ['impaye', 'afacturer', 'devis'], t.w.BCC.TYPES_EN_RETARD);
   verifier('aucune erreur', [], t.erreurs);
 });
@@ -6791,15 +6783,15 @@ scenario('Bilan : une facture récente attend, elle n’est pas impayée', async
       lignes: [{ travail: 'DEGAG', unite: 'ha', quantite: 2, prix: 500, nature: 'prestation' }] }]
   }));
   await t.pause(300);
-  /* Lot 5b : la bulle est partie. La facture attend dans Chantiers en
-     cours, sans alerte ; ce qui attend se chiffre dans Argent. */
-  const encours = t.texte('#aj-encours');
-  verifierVrai('Aujourd’hui la montre en attente, pas impayée',
-    /Facturé le \d\d\/\d\d\/\d{4} · à payer avant le/.test(encours) && !/impayée|échue/.test(t.texte('#vue-accueil')));
-  verifierVrai('avec son montant', /1 000 €/.test(encours));
+  /* 4.99.1 : l'Accueil la compte dans L'argent qui attend, sans la dire
+     impayée ; sa ligne de Chantiers dit qu'elle attend. */
+  verifierVrai('l’Accueil la compte en attente, pas impayée', /1 facture/.test(t.texte('#acc-argent')) &&
+    !/impayée|échue/.test(t.texte('#vue-accueil')));
+  verifier('avec son montant', sansBlancs(d1Eur(t, 1000)), accN(t, 'attente'));
+  const l = await ligneListe(t, 'c1');
+  verifierVrai('Chantiers la montre en attente : ' + l, /Facturé le \d\d\/\d\d\/\d{4} · à payer avant le/.test(l));
   /* Facturé il y a trois jours, échéance dans vingt-sept : rien ne chauffe. */
-  verifierVrai('et rien ne chauffe pour si peu', !ligneAuj(t, 'impaye:c1') &&
-    !t.$('#aj-encours .aj-situ.aj-alerte'));
+  verifierVrai('et rien ne chauffe pour si peu', !t.$('#liste-chantiers .aj-situ.aj-alerte'));
   await parBarre(t, 'argent');
   /* Lot d1 : Argent ▸ Mois ▸ À ce jour, « Facturé, pas encore payé ». */
   const att = sansBlancs(t.texte('#mo-attente'));
@@ -6822,13 +6814,13 @@ scenario('Bilan : passé l’échéance, la bulle chauffe et l’alerte le nomme
       lignes: [{ travail: 'DEGAG', unite: 'ha', quantite: 2, prix: 500, nature: 'prestation' }] }]
   }));
   await t.pause(300);
-  /* Lot 5b : la bulle chaude est devenue la ligne « Facture impayée »
-     d'En retard. */
-  const l = t.$('#aj-retard [data-ajcle="impaye:c1"]');
-  verifierVrai('la ligne est en retard, et chauffe', l && l.classList.contains('aj-alerte'));
-  verifierVrai('elle dit depuis quand', /échue depuis 12 j/.test(texteLignes(t, 'impaye:c1')));
-  verifier('et dit combien sont en retard : une facture', 1,
-    t.$$('#aj-retard [data-ajcle^="impaye:"]').length);
+  /* 4.99.1 : l'Accueil dit « dont 1 impayée » ; la ligne chaude est dans
+     Chantiers ▸ À faire maintenant (En retard d'Aujourd'hui jusqu'en 4.99.0). */
+  verifierVrai('l’Accueil le dit', /dont 1 impayée/.test(t.texte('#acc-argent')));
+  const l = await ligneListe(t, 'c1');
+  verifierVrai('la ligne est en retard, et chauffe', !!t.$('#liste-chantiers [data-groupe="faire"] [data-chouvrir="c1"] .aj-situ.aj-alerte'));
+  verifierVrai('elle dit depuis quand', /échue depuis 12 j/.test(l));
+  verifier('et c’est la seule à faire', ['c1'], groupeB2(t, 'faire'));
   verifierVrai('« À faire maintenant » le nomme', /Facture échue depuis 12 j/.test(t.texte('[data-groupe="faire"]') || ''));
   verifier('aucune erreur', [], t.erreurs);
 });
@@ -6856,7 +6848,7 @@ scenario('Ma journée : le chantier facturé ne se propose plus, et remplit ce q
     ]
   }));
   await t.pause(300);
-  t.clic('#aj-jour'); await t.pause(450);
+  await ouvrirMaJournee(t);
 
   const offerts = [...t.$('#mj-ch').options].map(o => o.value).filter(Boolean);
   verifierVrai('le chantier en cours est proposé', offerts.indexOf('c1') >= 0);
@@ -6893,7 +6885,7 @@ scenario('Ma journée : ce qui est déjà tapé n’est jamais écrasé', async 
       lignes: [{ travail: 'DEGAG', unite: 'ha', quantite: 3, prix: 700, nature: 'prestation' }] }]
   }));
   await t.pause(300);
-  t.clic('#aj-jour'); await t.pause(450);
+  await ouvrirMaJournee(t);
   t.saisir('#mj-lieu', 'Bois du Haut');
   t.choisir('#mj-ch', 'c1'); await t.pause(300);
   verifier('la forêt tapée reste la sienne', 'Bois du Haut', t.$('#mj-lieu').value);
@@ -6949,9 +6941,8 @@ scenario('Ma journée : rien de la fenêtre ne s’est perdu (lot c2)', async ()
       trajet: neuve.trajet, personnes: neuve.personnes, fin: neuve.fin, note: neuve.note, postes: neuve.postes });
   verifier('« terminé » fait avancer le chantier', 'termine', (t.stock('chantiers') || [])[0].statut);
 
-  /* --- modification, par Aujourd'hui ▸ Derniers jours -------------------- */
-  await parBarre(t, 'aujourdhui');
-  t.clic('[data-ajouvre="journee:' + neuve.id + '"]'); await t.pause(450);
+  /* --- modification, par l'Agenda (Aujourd'hui jusqu'en 4.99.0) ---------- */
+  await rouvrirJournee(t, neuve.id);
   verifier('elle se rouvre en modification', 'Modifier la journée', t.texte('#modale-titre'));
   verifierVrai('avec mj-sup', present('mj-sup'));
   t.saisir('#mj-note', 'corrigé');
@@ -6960,7 +6951,7 @@ scenario('Ma journée : rien de la fenêtre ne s’est perdu (lot c2)', async ()
     [((t.stock('journees') || []).filter(x => x.id === neuve.id)[0] || {}).note, (t.stock('journees') || []).length]);
 
   /* --- suppression, vers la corbeille ------------------------------------ */
-  t.clic('[data-ajouvre="journee:' + neuve.id + '"]'); await t.pause(450);
+  await rouvrirJournee(t, neuve.id);
   t.w.confirm = () => true;
   t.clic('#mj-sup'); await t.pause(600);
   verifier('elle quitte les journées', 1, (t.stock('journees') || []).length);
@@ -6990,7 +6981,7 @@ scenario('Ma journée : la frappe ne refait aucun champ, le clavier reste ouvert
       { travail: 'PLANT', unite: 'plant', quantite: 1200, prix: 1.1, nature: 'prestation' },
       { travail: 'DEGAG', unite: 'ha', quantite: 2, prix: 600, nature: 'prestation' }] })]
   }));
-  t.clic('#aj-jour'); await t.pause(350);
+  await ouvrirMaJournee(t);
   t.choisir('#mj-ch', 'c1'); await t.pause(200);
   /* Lot r2 : les heures par prestation paraissent une fois la répartition
      demandée ; chaque durée a ses deux cases, h et min. */
@@ -7037,7 +7028,7 @@ scenario('Ma journée : un chantier posé ce jour-là est pré-choisi, un seul (
   const choix = () => t.$('#mj-ch').value;
   const date = async ts => { t.choisir('#mj-date', jourISO(ts)); await t.pause(200); };
 
-  t.clic('#aj-jour'); await t.pause(350);
+  await ouvrirMaJournee(t);
   verifier('un seul posé aujourd’hui : pré-choisi', 'c1', choix());
   verifier('et il remplit ce qu’il sait', ['Forêt de la Côte', 'Clairbois', 'DEGAG'],
     [t.$('#mj-lieu').value, t.$('#mj-commune').value, t.$('[data-pstt="0"]').value]);
@@ -7075,8 +7066,7 @@ scenario('Ma journée : un chantier posé ce jour-là est pré-choisi, un seul (
   t.clic('#modale-x'); await t.pause(150);
 
   /* En modification, rien n'est pré-choisi : la journée est à lui. */
-  await parBarre(t, 'aujourdhui');
-  t.clic('[data-ajouvre="journee:j9"]'); await t.pause(450);
+  await rouvrirJournee(t, 'j9');
   verifier('modification : pas de pré-choix', ['Modifier la journée', ''], [t.texte('#modale-titre'), choix()]);
   verifier('aucune erreur', [], t.erreurs);
 });
@@ -7089,7 +7079,7 @@ scenario('Ma journée : choisir le chantier ne remplit que les champs vides', as
       lignes: [{ travail: 'DEGAG', unite: 'ha', quantite: 3, prix: 700, nature: 'prestation' }] })],
     journees: [{ id: 'j0', date: JA(-3), chantier: 'c1', km: 64, personnes: 1, nonProd: 2, postes: [] }]
   }));
-  t.clic('#aj-jour'); await t.pause(350);
+  await ouvrirMaJournee(t);
   t.saisir('#mj-km', '12');
   /* Lot r2 : une seule prestation n'a pas de case d'heures ; sa quantité. */
   t.choisir('[data-pstt="0"]', 'PLANT'); t.saisir('[data-pstq="0"]', '3');
@@ -7099,7 +7089,7 @@ scenario('Ma journée : choisir le chantier ne remplit que les champs vides', as
   verifier('la forêt et la commune vides se remplissent', ['Forêt de la Côte', 'Clairbois'],
     [t.$('#mj-lieu').value, t.$('#mj-commune').value]);
   t.clic('#modale-x'); await t.pause(150);
-  t.clic('#aj-jour'); await t.pause(350);
+  await ouvrirMaJournee(t);
   t.choisir('#mj-ch', 'c1'); await t.pause(250);
   verifier('champs vides : les km de la dernière journée sur ce chantier', '64', t.$('#mj-km').value);
   verifier('et une ligne par prestation, sans heures', ['DEGAG', false, ''],
@@ -7114,7 +7104,7 @@ scenario('Ma journée : le rendement sous chaque prestation, le total au pied', 
     chantiers: [chA('c1', { nom: 'Vaux', statut: 'encours', prixJour: 320,
       lignes: [{ travail: 'PLANT', unite: 'plant', quantite: 1200, prix: 1.1, nature: 'prestation' }] })]
   }));
-  t.clic('#aj-jour'); await t.pause(350);
+  await ouvrirMaJournee(t);
   t.choisir('#mj-ch', 'c1'); await t.pause(200);
   /* Lot r2 : une seule prestation prend tout le temps productif, proposé
      égal au total. */
@@ -7164,16 +7154,18 @@ scenario('Accueil : le jour qui vient dit pour qui on travaille', async () => {
       jours: [{ d: demain.getTime(), p: 1 }] }]
   }));
   await t.pause(300);
-  /* Lot r1 : Bientôt est parti ; « posé demain » se dit sur la ligne du
-     chantier, dans Chantiers en cours, avec le donneur d'ordre. */
-  const ligne = t.$('#aj-encours [data-ajch="c1"]');
-  const dit = ligne ? ligne.textContent.replace(/\s+/g, ' ') : '';
-  verifierVrai('le jour est annoncé : ' + dit, /posé demain/.test(dit));
+  /* Lot r1 : Bientôt est parti. 4.99.1 : « posé demain » ne se dit plus
+     sur l'Accueil ; la fiche du jour, dans l'Agenda, nomme le chantier et
+     le donneur d'ordre. */
+  verifierVrai('plus de bloc Bientôt', !t.$('#aj-bientot') && !/Bientôt/.test(t.texte('#vue-accueil')));
+  await parBarre(t, 'agenda');
+  await cliquerJour(t, demain.getTime());
+  const dit = t.texte('#modale').replace(/\s+/g, ' ');
+  verifierVrai('le jour est posé : ' + dit, /Ce qui est posé ce jour-là/.test(dit));
   verifierVrai('avec le chantier', /Dégagement Martin/.test(dit));
   verifierVrai('et pour qui', /Cabinet Dubois/.test(dit));
-  verifierVrai('plus de bloc Bientôt', !t.$('#aj-bientot') && !/Bientôt/.test(t.texte('#vue-accueil')));
-  ligne && ligne.click(); await t.pause(400);
-  verifierVrai('elle ouvre la fiche du chantier', vueActive(t) === 'vue-chantier' &&
+  t.clic('#modale [data-fjouvrir="c1"]'); await t.pause(400);
+  verifierVrai('la fiche du chantier s’ouvre', vueActive(t) === 'vue-chantier' &&
     /Dégagement Martin/.test(t.texte('#vue-chantier')));
   verifier('aucune erreur', [], t.erreurs);
 });
@@ -9242,18 +9234,19 @@ const signatureFenetre = t => (t.$('#modale').hidden ? null :
   t.texte('#modale-titre') + ' | ' + t.$$('#modale-corps [id]').map(e => e.id).sort().join(','));
 
 /* --------------------------------------------------------------------- */
-scenario('Cadre : le démarrage mène à Aujourd’hui, l’entreprise signe dessous', async () => {
+scenario('Cadre : le démarrage mène à l’Accueil, l’entreprise signe dessous', async () => {
   /* Le module ouvert la dernière fois reste en mémoire (Finances ici) : il
-     ne décide pas de l'arrivée, qui se fait toujours sur Aujourd'hui. */
+     ne décide pas de l'arrivée, qui se fait toujours sur l'Accueil
+     (Aujourd'hui jusqu'en 4.99.0). */
   const t = await ouvrir(Object.assign({}, VIDE, { module: 'finances',
     cfg: { nomEntreprise: 'Forêts du Levant' } }));
   verifierVrai('l’écran de démarrage est là', t.$('#demarrage'));
   verifierVrai('il porte le nom de l’entreprise sous celui de Sylve',
     !t.$('#dem-ent').hidden && /Forêts du Levant/.test(t.texte('#dem-ent')) &&
     (t.$('.dem-nom').compareDocumentPosition(t.$('#dem-ent')) & 4));
-  verifier('on arrive sur Aujourd’hui', 'vue-accueil', vueActive(t));
-  verifier('le bandeau le dit', 'Aujourd’hui', t.texte('#b-ecran'));
-  verifier('l’onglet Aujourd’hui est marqué', ['aujourdhui'], ongletMarque(t));
+  verifier('on arrive sur l’Accueil', 'vue-accueil', vueActive(t));
+  verifier('le bandeau le dit', 'Accueil', t.texte('#b-ecran'));
+  verifier('l’onglet Accueil est marqué', ['aujourdhui'], ongletMarque(t));
   verifierVrai('pas de flèche de retour', t.$('#b-retour').hidden);
   verifierVrai('pas de pastilles de module', t.d.body.classList.contains('accueil-ouvert'));
   verifier('le module en mémoire n’a pas bougé', 'finances', t.stock('module'));
@@ -9325,13 +9318,16 @@ scenario('Cadre : chaque entrée du + ouvre le formulaire qui existait déjà', 
      garde la signature que sa fenêtre avait, relevée au lot 5a quand les deux
      portes coexistaient. */
   const ancienne = {
-    journee: '#aj-jour', depense: '#dep-nouvelle', chantier: null, note: null,
+    journee: null, depense: '#dep-nouvelle', chantier: null, note: null,
     commande: '#cmd-nouvelle', achat: '#ach-plus', intervention: '#vh-plus', charge: '#chg-nouvelle'
   };
   const SIGNATURE_PLUS_NOTE = 'Une note à moi-même | nt-couls,nt-ok,nt-titre';
+  /* La ligne de saisie d'Aujourd'hui est partie avec l'accueil (4.99.1) ;
+     sa fenêtre, relevée juste avant, était celle-ci. */
+  const SIGNATURE_MA_JOURNEE = 'Ma journée | mj-apercu,mj-ch,mj-chaide,mj-commune,mj-date,mj-doublon,mj-fin,mj-horsprod,mj-km,mj-kmaide,mj-lieu,mj-note,mj-ok,mj-pers,mj-postes,mj-prod,mj-prod-m,mj-prodaide,mj-retenir,mj-retenir-l,mj-total,mj-total-m,mj-traj-cases,mj-traj-ligne,mj-traj-mod,mj-traj-txt,mj-trajet,mj-trajet-m,pst-plus,pst-q-0,pst-ql-0,pst-r-0';
   /* La création de chantier est devenue la feuille courte (lot b2, table
      § 6) et son bouton de la page est parti : sa signature est écrite ici. */
-  const SIGNATURES = { note: SIGNATURE_PLUS_NOTE, chantier: 'Nouveau chantier | ce-com,ce-date-changer,ce-date-z,' +
+  const SIGNATURES = { journee: SIGNATURE_MA_JOURNEE, note: SIGNATURE_PLUS_NOTE, chantier: 'Nouveau chantier | ce-com,ce-date-changer,ce-date-z,' +
     'ce-donneur,ce-donneur-offre,ce-foret,ce-nom-apercu,ce-note,ce-ok,ce-proprio,ce-proprio-offre,ce-qte,ce-qte-champ,ce-qte-l,ce-trav' };
   verifier('le « + note » de Mon entreprise est bien parti', null, t.$('#ent-note-plus'));
   for (const cle of Object.keys(ancienne)) {
@@ -9550,200 +9546,167 @@ const posteV = dernierDate => ({ infos: {}, releves: [], interventions: [], seme
    elle mène, et comment on la règle. « reglee » rend soit une action sur
    l'application ouverte, soit des données réglées à rouvrir. */
 const LIGNES_AUJ = [
-  /* Lot r1 : En retard ne porte plus que trois sortes de lignes ; la
-     sauvegarde, le stock et le véhicule sont repliés dans « Autres rappels ».
-     Les jours à trancher, « À programmer », « N jours prévus » et « Devis à
-     faire » ne sont plus des lignes : la journée d'office, la ligne du
-     chantier et l'étape Devis de la fiche les ont remplacés. */
-  { nom: 'facture à faire', bloc: 'retard', cle: () => 'afacturer:c1',
+  /* Depuis la 4.99.1, l'accueil ne porte plus ces lignes (demande du
+     10/12 : « quand je vais aller dans mes chantiers, je vais le voir »).
+     Chacune se retrouve là où la chose se fait : En retard dans Chantiers ▸
+     À faire maintenant, la sauvegarde dans son écran, le stock et le
+     véhicule dans le leur et sur leur tuile du ☰. */
+  { nom: 'facture à faire',
     graines: { chantiers: [chA('c1', { nom: 'Vaux', commune: 'Vaux', statut: 'termine', dateFin: JA(-20),
       lignes: [{ travail: 'DEGAG', unite: 'ha', quantite: 2, prix: 500, nature: 'prestation' }] })] },
-    dit: /Facture à faire.*1 000 €.*terminé il y a 20 j/,
-    mene: t => vueActive(t) === 'vue-chantier' && /Vaux/.test(t.texte('#vue-chantier')),
+    ou: async t => { await parBarre(t, 'chantiers'); return groupeB2(t, 'faire').indexOf('c1') >= 0; },
     regler: async t => { t.w.BCUI._setChantier('c1', { statut: 'facture', dateFacture: Date.now() }); await t.pause(400); } },
-  { nom: 'facture impayée', bloc: 'retard', cle: () => 'impaye:c1',
+  { nom: 'facture impayée',
     graines: { chantiers: [chA('c1', { nom: 'Vaux', commune: 'Vaux', statut: 'facture', numeroFacture: 'F-1', dateFacture: JA(-60),
       echeancePaiement: JA(-10), lignes: [{ travail: 'DEGAG', unite: 'ha', quantite: 2, prix: 500, nature: 'prestation' }] })] },
-    dit: /Facture impayée.*1 000 €.*échue depuis 10 j/,
-    mene: t => vueActive(t) === 'vue-chantier' && /Vaux/.test(t.texte('#vue-chantier')),
+    ou: async t => { await parBarre(t, 'chantiers'); return groupeB2(t, 'faire').indexOf('c1') >= 0; },
     regler: async t => { t.w.BCUI._setChantier('c1', { statut: 'paye', datePaiement: Date.now() }); await t.pause(400); } },
-  { nom: 'relancer le devis', bloc: 'retard', cle: () => 'relancer:c1',
+  { nom: 'relancer le devis',
     graines: { chantiers: [chA('c1', { nom: 'Vaux', commune: 'Vaux', statut: 'envoye', aDevis: true, dateEnvoi: JA(-40),
       lignes: [{ travail: 'PLANT', unite: 'plant', quantite: 1000, prix: 1, nature: 'prestation' }] })] },
-    dit: /Relancer le devis \?.*Vaux.*1 000 €.*devis expiré le \d\d\/\d\d\/\d{4}, sans réponse/,
-    mene: t => vueActive(t) === 'vue-chantier' && /Vaux/.test(t.texte('#vue-chantier')),
+    ou: async t => { await parBarre(t, 'chantiers'); return groupeB2(t, 'faire').indexOf('c1') >= 0; },
     regler: async t => { t.w.BCUI._setChantier('c1', { statut: 'accepte', dateSignature: Date.now() }); await t.pause(400); } },
-  { nom: 'échéance du véhicule dépassée', bloc: 'autres', cle: () => 'vehicule:p1',
+  { nom: 'échéance du véhicule dépassée',
     graines: { vehicule: posteV(moisAvant(14)) },
-    dit: /Contrôle technique.*Véhicule · échéance dépassée/,
-    mene: t => vueActive(t) === 'vue-echeancesv',
+    ou: async t => { t.clic('#b-menu'); await t.pause(200);
+      const tuile = /1 échéance dépassée/.test(t.texte('#modale [data-menu="vehicule"]'));
+      t.clic('#modale-x'); await t.pause(150);
+      await parMenu(t, 'vehicule'); t.clic('[data-vue="echeancesv"]'); await t.pause(250);
+      return tuile && /Contrôle technique — échue depuis/.test(t.texte('#vue-echeancesv')); },
     reglee: { vehicule: posteV(Date.now()) } },
-  { nom: 'sauvegarde à faire', bloc: 'autres', cle: () => 'sauvegarde',
+  { nom: 'sauvegarde à faire',
     graines: { export: Date.now() - 45 * 86400000, chantiers: [chA('c1', { statut: 'encours' })] },
-    dit: /Sauvegarde à faire.*il y a 1 mois.*1 chantier.*Sauvegarder/,
-    mene: t => vueActive(t) === 'vue-sauvegarde',
+    ou: async t => { await parMenu(t, 'sauvegarde');
+      return /Dernière sauvegarde il y a 1 mois/.test(t.texte('#s-etat')) && !!t.$('#s-etat .sv-vieux'); },
     /* Le fichier part par un lien de téléchargement, que jsdom ne sait pas
        suivre : on neutralise le clic sur le lien, pas la sauvegarde. */
     regler: async t => { t.w.HTMLAnchorElement.prototype.click = function () {};
       t.clic('#s-tout'); await t.pause(600); } },
-  { nom: 'à recommander', bloc: 'autres', cle: () => 'stock',
+  { nom: 'à recommander',
     graines: { articles: [{ id: 'a1', nom: 'Gaine', type: 'protection', unite: 'unite', seuil: 100, maj: Date.now(),
       mouvements: [{ sens: 'entree', qte: 50, prix: 1, date: JA(-10) }] }] },
-    dit: /À recommander : 1 fourniture.*Gaine \(sous le seuil\)/,
-    mene: t => vueActive(t) === 'vue-stock2',
+    ou: async t => { t.clic('#b-menu'); await t.pause(200);
+      const tuile = /1 à recommander/.test(t.texte('#modale [data-menu="stock"]'));
+      t.clic('#modale-x'); await t.pause(150);
+      await parMenu(t, 'stock'); return tuile && /Gaine/.test(t.texte('#vue-stock2')); },
     reglee: { articles: [{ id: 'a1', nom: 'Gaine', type: 'protection', unite: 'unite', seuil: 100, maj: Date.now(),
       mouvements: [{ sens: 'entree', qte: 500, prix: 1, date: JA(-10) }] }] } },
-  { nom: 'échéance du véhicule proche', bloc: 'autres', cle: () => 'vehicule:p1',
+  { nom: 'échéance du véhicule proche',
     graines: { vehicule: posteV(moisAvant(11)) },
-    dit: /Contrôle technique.*Véhicule · échéance proche/,
-    mene: t => vueActive(t) === 'vue-echeancesv',
+    ou: async t => { await parMenu(t, 'vehicule'); t.clic('[data-vue="echeancesv"]'); await t.pause(250);
+      /* Proche : dans le mois ; une fois faite, elle repart à un an. */
+      const m = /Contrôle technique — dans (\d+) j/.exec(t.texte('#vue-echeancesv'));
+      return !!m && Number(m[1]) < 60; },
     reglee: { vehicule: posteV(Date.now()) } }
 ];
-LIGNES_AUJ.forEach(c => scenario('Aujourd’hui : la ligne « ' + c.nom + ' » paraît, se masque, mène, et tombe', async () => {
+LIGNES_AUJ.forEach(c => scenario('Accueil 4.99.1 : ce que disait la ligne « ' + c.nom + ' » se retrouve à sa place', async () => {
   const graines = Object.assign({}, VIDE, c.graines);
-  const cle = c.cle();
   const t = await ouvrir(graines);
-  const l = ligneAuj(t, cle);
-  verifierVrai('elle paraît dans « ' + (c.bloc === 'retard' ? 'En retard' : 'Autres rappels') + ' »',
-    l && l.closest('#aj-' + c.bloc));
-  verifierVrai('elle dit ce qu’il faut : ' + texteLignes(t, cle), c.dit.test(texteLignes(t, cle)));
-  /* Le × la masque jusqu'au lendemain : relancée le même jour, elle reste
-     cachée ; le lendemain, le masque de la veille ne vaut plus. */
-  t.clic('[data-ajmasque="' + cle + '"]'); await t.pause(250);
-  verifierVrai('son × la masque', !ligneAuj(t, cle));
-  verifier('jusqu’au lendemain : le masque porte le jour', t.w.BCC.jourCle(Date.now()), (t.stock('masques') || {})[cle]);
-  const meme = await ouvrir(Object.assign({}, graines, { masques: t.stock('masques') }));
-  verifierVrai('relancée le même jour, elle reste masquée', !ligneAuj(meme, cle));
-  const hier = {}; hier[cle] = t.w.BCC.jourCle(Date.now() - 86400000);
-  const lend = await ouvrir(Object.assign({}, graines, { masques: hier }));
-  verifierVrai('le lendemain, elle revient', ligneAuj(lend, cle));
-  /* Elle mène là où la chose se fait. */
-  await appuyerLigne(lend, cle);
-  verifierVrai('un appui ouvre le bon endroit', c.mene(lend));
-  /* Réglée, elle tombe. */
-  let apres = lend;
-  if (c.regler) await c.regler(lend);
+  verifierVrai('l’accueil ne la porte plus', !t.$('#vue-accueil [data-ajcle]') && !t.$('#aj-retard') && !t.$('#aj-autres'));
+  verifierVrai('elle se retrouve là où la chose se fait', await c.ou(t));
+  let apres = t;
+  if (c.regler) { await c.regler(t); await parBarre(t, 'aujourdhui'); }
   else apres = await ouvrir(Object.assign({}, VIDE, c.reglee));
-  verifierVrai('une fois réglée, elle tombe', !ligneAuj(apres, cle));
-  verifier('aucune erreur', [], t.erreurs.concat(meme.erreurs, lend.erreurs, apres.erreurs));
+  verifierVrai('une fois réglée, elle n’y est plus', !(await c.ou(apres)));
+  verifier('aucune erreur', [], t.erreurs.concat(apres === t ? [] : apres.erreurs));
 }));
 
-/* --------------------------------------------------------------------- */
-scenario('Aujourd’hui : l’ordre du lot r1, En retard en trois sortes, le reste replié', async () => {
-  /* A1 à A4, validés le 03/11 : date · Ma journée · En retard (s'il y a
-     quelque chose) · Chantiers en cours · Prélèvements à venir · Derniers
-     jours · « Autres rappels (N) », replié. En retard : les factures échues,
-     les chantiers terminés pas facturés, les devis sans réponse à 7 jours ou
-     moins de la fin de leur validité — et rien d'autre. Lot r1b : le devis
-     n'y entre que le jour même de la fin de sa validité, sans préavis. */
-  const t0 = await ouvrir(VIDE);
-  const C0 = t0.w.BCC;
-  /* Une date de devis valable un mois dont la fin tombe dans « reste » jours,
-     cherchée avec la règle de l'application (les mois n'ont pas tous trente
-     jours). */
-  const devisFinissantDans = reste => {
-    for (let k = -45; k < 0; k++) {
-      const f = C0.finValiditeDevis({ aDevis: true, dateDevis: JA(k), validiteDevis: 1 });
-      if (Math.round((f - C0.minuit(Date.now())) / 86400000) === reste) return JA(k);
-    }
-    return null;
-  };
-  const dv = (id, reste) => {
-    const d = devisFinissantDans(reste);
-    return chA(id, { nom: 'Devis ' + id, statut: 'envoye', aDevis: true, dateDevis: d, dateEnvoi: d, validiteDevis: 1 });
-  };
+/* ======================================================= ACCUEIL (4.99.1) */
+/* Aujourd'hui devient l'Accueil, « où j'en suis » (maquette validée le
+   10/12) : le chiffre d'affaires de l'année, les prélèvements qui arrivent,
+   l'argent qui attend, les chantiers, les devis. Les chiffres sont posés à la
+   main, puis croisés avec l'écran où chaque bloc mène. */
+function grainesAccueil() {
+  const an = new Date().getFullYear();
+  const J1 = new Date(an, new Date().getMonth(), 1, 12).getTime();
+  const l = (prix, nature) => ({ travail: 'DEGAG', unite: 'ha', quantite: 1, prix, nature: nature || 'prestation' });
   const dans = n => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + n); return d; };
-  const t = await ouvrir(Object.assign({}, VIDE, {
-    export: Date.now() - 45 * 86400000,
-    vehicule: posteV(moisAvant(14)),
-    articles: [{ id: 'a1', nom: 'Gaine', type: 'protection', unite: 'unite', seuil: 100, maj: Date.now(),
-      mouvements: [{ sens: 'entree', qte: 50, prix: 1, date: JA(-10) }] }],
+  return Object.assign({}, VIDE, {
     chantiers: [
-      dv('d1', 1), dv('d0', 0), dv('dx', -3),
-      chA('imp', { nom: 'Impayé', statut: 'facture', numeroFacture: 'F-1', dateFacture: JA(-60), echeancePaiement: JA(-10) }),
-      chA('fac', { nom: 'À facturer', statut: 'termine', dateFin: JA(-5) }),
-      chA('ret', { nom: 'Sans jour devant', statut: 'encours', dateEntree: JA(-30), jours: [{ d: JA(-5), p: 1 }] }),
-      chA('dem', { nom: 'Posé demain', statut: 'accepte', aDevis: true, dateEntree: JA(-10), jours: [{ d: JA(1), p: 1 }] }),
-      chA('info', { nom: 'Annoncé', statut: 'devis', aDevis: true, dateEntree: JA(-4) }),
-      chA('paye', { nom: 'Payé', statut: 'paye', datePaiement: JA(-2) }),
-      chA('ss', { nom: 'Sans suite', statut: 'sansuite', aDevis: true })],
-    journees: [{ id: 'j1', date: JA(-2), chantier: 'dem', postes: [{ travaux: 'PLANT', heures: 8, quantite: 0 }] }],
+      chA('p1', { nom: 'Payé', statut: 'paye', dateFacture: J1, datePaiement: J1, lignes: [l(2000), l(500, 'vente')] }),
+      chA('f1', { nom: 'Échue', statut: 'facture', numeroFacture: 'F-1', dateFacture: J1, echeancePaiement: JA(-3), lignes: [l(1000)] }),
+      chA('f2', { nom: 'Pas échue', statut: 'facture', numeroFacture: 'F-2', dateFacture: J1, echeancePaiement: JA(20), lignes: [l(400)] }),
+      /* L'an dernier : le 10 janvier compte toujours dans « à la même date »,
+         le 30 décembre seulement à partir du 30 décembre. */
+      chA('v1', { nom: 'Janvier dernier', statut: 'paye', dateFacture: new Date(an - 1, 0, 10, 12).getTime(), lignes: [l(1300)] }),
+      chA('v2', { nom: 'Décembre dernier', statut: 'paye', dateFacture: new Date(an - 1, 11, 30, 12).getTime(), lignes: [l(9999)] }),
+      chA('t1', { nom: 'Terminé', statut: 'termine', dateFin: JA(-2), lignes: [l(750)] }),
+      chA('e1', { nom: 'Travaux 1', statut: 'encours' }), chA('e2', { nom: 'Travaux 2', statut: 'encours' }),
+      chA('a1', { nom: 'Signé', statut: 'accepte', aDevis: true, dateEnvoi: J1, lignes: [l(1000)] }),
+      chA('d1', { nom: 'Attend', statut: 'envoye', aDevis: true, dateEnvoi: J1, lignes: [l(600)] }),
+      chA('d2', { nom: 'Attend depuis l’an dernier', statut: 'envoye', aDevis: true, dateEnvoi: new Date(an - 1, 5, 1, 12).getTime(), lignes: [l(50)] }),
+      chA('s1', { nom: 'Refusé', statut: 'sansuite', aDevis: true, dateEnvoi: J1, lignes: [l(300)] })],
     charges: [{ id: 'h1', libelle: 'Assurance', ttc: 412, periodicite: 'mensuel', categorie: 'ASSUR', taux: 0,
-      debut: dans(2).getTime(), jour: dans(2).getDate(), moisReference: dans(2).getMonth() }],
-    cfg: { notes: [{ id: 'n1', titre: 'Courses', couleur: '#B4231F', items: [] }] }
-  }));
-  verifierVrai('les dates des devis se trouvent', devisFinissantDans(0) && devisFinissantDans(1));
-  const ids = ['aj-date', 'aj-saisie', 'aj-retard', 'aj-encours', 'aj-prelevements', 'aj-jours', 'aj-autres'];
-  const ordre = t.$$('#vue-accueil [id^="aj-"]').map(e => e.id).filter(i => ids.indexOf(i) >= 0);
-  verifier('dans l’ordre de la maquette', ids, ordre);
-  verifier('plus de Bientôt ni de Mes notes', [null, null], [t.$('#aj-bientot'), t.$('#vue-accueil #aj-notes')]);
-  verifier('les intitulés', ['En retard', 'Chantiers en cours', 'Prélèvements à venir', 'Derniers jours'],
-    t.$$('#vue-accueil .aj-sous').map(h => h.childNodes[0].textContent.trim()));
-  verifier('la date du jour en tête', t.w.document.querySelector('#aj-date').textContent.split(' ')[1],
-    String(new Date().getDate()));
-  /* En retard : trois sortes, dans cet ordre, et rien d'autre. */
-  const retard = t.$$('#aj-retard [data-ajcle]').map(l => l.dataset.ajcle);
-  verifier('impayé, à facturer, puis les devis (le plus pressant d’abord)',
-    ['impaye:imp', 'afacturer:fac', 'relancer:dx', 'relancer:d0'], retard);
-  verifierVrai('rien que ces trois sortes', retard.every(k => /^(impaye|afacturer|relancer):/.test(k)));
-  verifierVrai('un devis à 1 jour de la fin n’y est pas, le jour même il y est', !ligneAuj(t, 'relancer:d1') && ligneAuj(t, 'relancer:d0'));
-  verifier('plus de préavis', undefined, C0.PREAVIS_DEVIS);
-  /* Autres rappels : repliés, avec le même lien qu'avant. */
-  const au = t.$('#aj-autres');
-  verifierVrai('« Autres rappels (3) », replié', au && !au.open && /Autres rappels \(3\)/.test(au.querySelector('summary').textContent));
-  verifier('la sauvegarde, le stock et le véhicule', ['sauvegarde', 'stock', 'vehicule:p1'],
-    t.$$('#aj-autres [data-ajcle]').map(l => l.dataset.ajcle));
-  /* Chantiers en cours : par étape, le plus ancien en haut ; ni payé ni sans suite. */
-  verifier('par étape, le plus ancien en haut', ['info', 'dx', 'd0', 'd1', 'ret', 'dem', 'fac', 'imp'],
-    t.$$('#aj-encours [data-ajch]').map(b => b.dataset.ajch));
-  verifier('un intertitre par étape', ['Infos et repérage', 'Devis', 'Travaux', 'Facture', 'Paiement'],
-    t.$$('#aj-encours .aj-etape').map(p => p.textContent));
-  verifier('le compte', '8', t.texte('#aj-encours .aj-compte'));
-  const ligne = id => (t.$('#aj-encours [data-ajch="' + id + '"]') || {}).textContent || '';
-  verifierVrai('« posé demain » sur la ligne du chantier', /posé demain/.test(ligne('dem')));
-  verifierVrai('« plus de jour posé » sur celle qui n’a plus rien devant', /plus de jour posé/.test(ligne('ret')));
-  verifierVrai('« devis à faire · pas encore repéré » à l’étape Infos', /Devis à faire · annoncé il y a 4 j · pas encore repéré/.test(ligne('info')));
-  verifierVrai('ce qui est en retard est en rouge sur sa ligne',
-    t.$('#aj-encours [data-ajch="imp"] .aj-situ.aj-alerte') && !t.$('#aj-encours [data-ajch="d8"] .aj-situ.aj-alerte'));
-  /* Un appui ouvre la fiche à l'étape en cours. */
-  t.clic('#aj-encours [data-ajch="dem"]'); await t.pause(400);
-  verifierVrai('un appui ouvre la fiche, à l’étape en cours', vueActive(t) === 'vue-chantier' &&
-    /Posé demain/.test(t.texte('#vue-chantier')) && t.$('#vue-chantier details.fi-etape[data-etape="2"][open]'));
-  verifier('aucune erreur', [], t.erreurs.concat(t0.erreurs));
-});
-
-/* --------------------------------------------------------------------- */
-scenario('Aujourd’hui : rien en retard, pas de bloc En retard', async () => {
-  const t = await ouvrir(Object.assign({}, VIDE, { export: Date.now(),
-    chantiers: [chA('c1', { nom: 'Vaux', statut: 'encours' })] }));
-  verifier('pas de bloc', null, t.$('#aj-retard'));
-  verifierVrai('une phrase le dit', /Rien en retard/.test(t.texte('#aj-calme')));
-  verifier('pas d’autres rappels non plus', null, t.$('#aj-autres'));
+      debut: dans(2).getTime(), jour: dans(2).getDate(), moisReference: dans(2).getMonth() }]
+  });
+}
+const accN = (t, k) => sansBlancs(t.texte('#vue-accueil [data-acc-n="' + k + '"]') || '');
+scenario('Accueil 4.99.1 : l’ordre, les chiffres à la main, et chaque bloc mène au détail', async () => {
+  const t = await ouvrir(grainesAccueil());
+  const eur = v => d1Eur(t, v), an = new Date().getFullYear();
+  verifier('le bandeau dit Accueil', 'Accueil', t.texte('#b-ecran'));
+  verifier('la barre aussi', 'Accueil', t.texte('#barre [data-barre="aujourdhui"]').trim());
+  verifier('dans l’ordre de la maquette', ['acc-ca', 'acc-prel', 'acc-argent', 'acc-chantiers', 'acc-devis'],
+    t.$$('#aj-haut > section').map(e => e.id));
+  verifier('les titres', ['Chiffre d’affaires ' + an, 'Prélèvements à venir', 'L’argent qui attend', 'Chantiers', 'Devis ' + an],
+    t.$$('#aj-haut .acc-titre').map(h => h.textContent));
+  verifier('plus de Ma journée, d’En retard, de chantiers en liste, de derniers jours ni d’autres rappels',
+    [null, null, null, null, null, null], ['#aj-jour', '#aj-retard', '#aj-encours', '#aj-jours', '#aj-autres', '#aj-bas'].map(x => t.$(x)));
+  verifierVrai('ni de bloc Le temps', !/Le temps/.test(t.texte('#vue-accueil')));
+  /* Le chiffre d'affaires : 2 000 + 1 000 + 400 de prestation, 500 de vente,
+     tout facturé ce mois-ci ; l'an dernier à la même date, 1 300 (et les
+     9 999 du 30 décembre si l'on y est). */
+  const jour = new Date(), avant = 1300 + (jour.getMonth() === 11 && jour.getDate() >= 30 ? 9999 : 0);
+  verifier('l’année, la prestation, la vente, le mois, à la main',
+    [eur(3900), eur(3400), eur(500), eur(3900), eur(avant)].map(sansBlancs),
+    ['total', 'prestation', 'vente', 'mois', 'avant'].map(k => accN(t, k)));
+  const ca = t.w.BCF.chiffreAffaires(t.stock('chantiers'), t.w.BCF.bornes('annee', an));
+  verifier('le même facturé qu’Argent', sansBlancs(eur(ca.total)), accN(t, 'total'));
+  verifier('l’écart à l’an dernier', sansBlancs('+' + Math.round((3900 - avant) / avant * 100) + ' %'), accN(t, 'evolution'));
+  /* Les prélèvements : l'assurance dans deux jours. */
+  verifier('une ligne par prélèvement', ['h1'], t.$$('#acc-prel [data-accp]').map(b => b.dataset.accp));
+  verifierVrai('qui dit le libellé et le montant', /Assurance/.test(t.texte('#acc-prel')) &&
+    sansBlancs(t.texte('#acc-prel')).indexOf(sansBlancs(eur(412))) >= 0);
+  /* L'argent qui attend : 750 à facturer ; 1 000 + 400 facturés, dont une
+     échue. */
+  verifier('à facturer, en attente, à la main', [eur(750), eur(1400)].map(sansBlancs), [accN(t, 'afacturer'), accN(t, 'attente')]);
+  verifierVrai('le détail', /1 chantier terminé/.test(t.texte('#acc-argent')) && /2 factures · dont 1 impayée/.test(t.texte('#acc-argent')));
+  /* Chantiers : deux en travaux, un à programmer, deux devis qui attendent
+     (dont un de l'an dernier), un payé cette année. */
+  verifier('les quatre compteurs', ['2', '1', '2', '1'],
+    ['travaux', 'programmer', 'attente', 'payes'].map(k => t.texte('#acc-chantiers [data-acct="' + k + '"] b')));
+  /* Devis de l'année : envoyés ce mois-ci, le signé, le refusé, l'attente ;
+     celui de l'an dernier n'y est pas. Signés sur réponses : 1 sur 2. */
+  const dv = k => sansBlancs(t.texte('#acc-devis [data-accd="' + k + '"]') || '');
+  verifier('envoyés, signés, refusés, en attente, à la main',
+    ['3 · ' + eur(1900), '1 · ' + eur(1000), '1 · ' + eur(300), '1 · ' + eur(600), '50 %'].map(sansBlancs),
+    ['envoyes', 'signes', 'sansuite', 'attente', 'taux'].map(dv));
+  /* Chaque bloc mène là où est le détail. */
+  const va = async (sel, vue, dfl) => {
+    await parBarre(t, 'aujourdhui');
+    t.clic(sel); await t.pause(350);
+    return vueActive(t) === vue && (dfl == null || dfl.indexOf(defile(t)) >= 0);
+  };
+  verifierVrai('Ce mois-ci → Argent ▸ Mois', await va('#acc-ca [data-acc="mois"]', 'vue-finances'));
+  verifierVrai('un prélèvement → Argent ▸ Dépenses, aux charges fixes', await va('#acc-prel [data-accp="h1"]', 'vue-depenses', ['dep-charges']));
+  verifierVrai('À facturer → Chantiers ▸ À faire maintenant', await va('#acc-argent [data-acc="afacturer"]', 'vue-carnet', ['faire']));
+  verifierVrai('Facturé, pas encore payé → les facturés', await va('#acc-argent [data-acc="attente"]', 'vue-carnet', ['factures', 'faire']));
+  verifierVrai('en travaux → leur groupe', await va('#acc-chantiers [data-acct="travaux"]', 'vue-carnet', ['travaux']));
+  verifierVrai('devis en attente → les devis', await va('#acc-chantiers [data-acct="attente"]', 'vue-carnet', ['devis']));
+  verifierVrai('payés → les payés', await va('#acc-chantiers [data-acct="payes"]', 'vue-carnet', ['payes', 'anciens']));
   verifier('aucune erreur', [], t.erreurs);
 });
 
 /* --------------------------------------------------------------------- */
-scenario('Aujourd’hui : « À recommander » compte le réservé, et le ☰ dit le même chiffre (S2)', async () => {
-  /* Trois produits : un sous son seuil, un au-dessus de son seuil mais dont
-     les chantiers signés prennent plus qu'il n'en reste, un tranquille. */
-  const art = (id, nom, seuil, mv) => ({ id, nom, type: 'protection', unite: 'unite', seuil, maj: Date.now(), mouvements: mv });
-  const t = await ouvrir(Object.assign({}, VIDE, {
-    chantiers: [chA('c1', { nom: 'Vaux', statut: 'accepte' })],
-    articles: [
-      art('a1', 'Gaine', 100, [{ sens: 'entree', qte: 50, prix: 1, date: JA(-10) }]),
-      art('a2', 'Tuteur', 50, [{ sens: 'entree', qte: 200, prix: 1, date: JA(-10) },
-        { sens: 'sortie', etat: 'engage', qte: 300, chantier: 'c1', date: JA(-1) }]),
-      art('a3', 'Répulsif', 10, [{ sens: 'entree', qte: 500, prix: 1, date: JA(-10) }])]
-  }));
-  const dit = texteLignes(t, 'stock');
-  verifierVrai('une seule ligne pour toutes : ' + dit, lignesAuj(t, 'stock').length === 1 &&
-    /À recommander : 2 fournitures/.test(dit));
-  verifierVrai('chacune avec sa raison', /Gaine \(sous le seuil\)/.test(dit) && /Tuteur \(il en manque 100 u\)/.test(dit));
-  verifierVrai('le tranquille n’y est pas', !/Répulsif/.test(dit));
-  verifier('le calcul le dit aussi', ['a1', 'a2'], t.w.BCS2.aRecommander(t.stock('articles')).map(x => x.article.id));
-  t.clic('#b-menu'); await t.pause(200);
-  verifierVrai('le ☰ dit le même chiffre', /2 à recommander/.test(t.texte('#modale [data-menu="stock"]')));
-  t.clic('#modale-x'); await t.pause(150);
+scenario('Accueil 4.99.1 : rien encore, chaque bloc le dit sans inventer de chiffre', async () => {
+  const t = await ouvrir(Object.assign({}, VIDE));
+  const an = new Date().getFullYear();
+  verifier('zéro euro cette année', sansBlancs(d1Eur(t, 0)), accN(t, 'total'));
+  verifierVrai('pas d’écart à une année vide', !t.$('[data-acc-n="evolution"]') && !t.$('[data-acc-n="avant"]'));
+  verifierVrai('aucun prélèvement', /Aucun prélèvement dans les 7 jours/.test(t.texte('#acc-prel')));
+  verifierVrai('rien qui attende', /Rien à facturer, aucune facture qui attende son paiement/.test(t.texte('#acc-argent')));
+  verifier('des compteurs à zéro', ['0', '0', '0', '0'], t.$$('#acc-chantiers [data-acct] b').map(b => b.textContent));
+  verifierVrai('aucun devis', new RegExp('Aucun devis envoyé en ' + an).test(t.texte('#acc-devis')));
   verifier('aucune erreur', [], t.erreurs);
 });
 
@@ -9795,12 +9758,11 @@ scenario('Pictogrammes : une notion, un dessin', async () => {
   const soleil = dessin('#barre [data-barre="aujourdhui"] svg');
   const carnet = dessin('#barre [data-barre="chantiers"] svg');
   verifierVrai('Aujourd’hui porte le soleil', /circle cx="12" cy="12" r="4"/.test(soleil || ''));
-  verifierVrai('la ligne de saisie porte l’horloge', /r="8.5"/.test(dessin('#aj-jour svg') || ''));
   t.clic('#barre [data-barre="plus"]'); await t.pause(200);
   const horloge = dessin('#modale [data-plus="journee"] svg');
   const chantier = dessin('#modale [data-plus="chantier"] svg');
   t.clic('#modale-x'); await t.pause(150);
-  verifier('+ ▸ Ma journée : la même horloge', dessin('#aj-jour svg'), horloge);
+  verifierVrai('+ ▸ Ma journée : l’horloge', /r="8.5"/.test(horloge || ''));
   verifierVrai('qui n’est pas le soleil', horloge !== soleil);
   verifier('+ ▸ Chantier : le carnet de la barre', carnet, chantier);
   /* La carte est une pastille de Chantiers depuis le lot b2. */
@@ -9857,39 +9819,46 @@ scenario('Cadre : chaque élément de l’accueil et de Mon entreprise a son nou
     'demarrage-marque': async () => !!t.$('#demarrage .dem-logo') && t.texte('.dem-nom') === 'Sylve' && !!t.texte('.dem-sous'),
     'demarrage-entreprise': async () => !t.$('#dem-ent').hidden && /Forêts du Levant/.test(t.texte('#dem-ent')),
     'menu-reglages': async () => menu('reglages', 'vue-reglages'),
-    'autres-sauvegarde': async () => !!t.$('#aj-autres [data-ajcle="sauvegarde"]') &&
-      await appuyerLigne(t, 'sauvegarde') && vueActive(t) === 'vue-sauvegarde',
-    /* Le jour posé hier compte d'office : Derniers jours le montre, sa fiche
+    'autres-sauvegarde': async () => !t.$('#aj-autres') && await menu('sauvegarde', 'vue-sauvegarde') &&
+      /Dernière sauvegarde il y a 1 mois/.test(t.texte('#s-etat')) && !!t.$('#s-etat .sv-vieux'),
+    /* Le jour posé hier compte d'office : l'Agenda le montre, sa fiche
        propose de le préciser ou de dire qu'on n'y était pas. */
-    'office': async () => { const b = t.$('#aj-jours [data-ajouvre="jour:' + C.minuit(JA(-1)) + '"]');
-      if (!b || !/○/.test(b.textContent)) return false;
-      b.click(); await t.pause(450);
+    'office': async () => { if (t.$('#aj-jours')) return false;
+      await parBarre(t, 'agenda'); await cliquerJour(t, JA(-1));
       return !!t.$('#fj-preciser') && !!t.$('#fj-nonla') && /Comptée d’office/.test(t.texte('#fj-office')); },
-    'prelevements': async () => /Assurance/.test(t.texte('#aj-prelevements')) &&
-      await appuyerLigne(t, lignesAuj(t, 'prelevement:')[0].dataset.ajcle) && vueActive(t) === 'vue-depenses' &&
-      defile(t) === 'dep-charges',
-    'retard-relancer': async () => /Relancer le devis/.test(texteLignes(t, 'relancer:c2')) &&
-      !!t.$('#aj-retard [data-ajcle="relancer:c2"]') &&
-      await appuyerLigne(t, 'relancer:c2') && /Marchand/.test(t.texte('#vue-chantier')),
-    'encours-compte': async () => t.texte('#aj-encours .aj-compte') === String(C.filtre(t.stock('chantiers'), 'ouverts').length) &&
-      await parBarre(t, 'chantiers') && vueActive(t) === 'vue-carnet',
-    'saisie-ligne': async () => /aujourd’hui/.test(t.texte('#aj-saisie')) && /Cette semaine/.test(t.texte('#aj-saisie')),
-    'saisie-journee': async () => { t.clic('#aj-jour'); await t.pause(300); return t.texte('#modale-titre') === 'Ma journée'; },
+    'prelevements': async () => { if (!/Assurance/.test(t.texte('#acc-prel'))) return false;
+      t.clic('#acc-prel [data-accp="h1"]'); await t.pause(350);
+      return vueActive(t) === 'vue-depenses' && defile(t) === 'dep-charges'; },
+    'retard-relancer': async () => { if (t.$('#aj-retard') || (await parBarre(t, 'chantiers'), groupeB2(t, 'faire')).indexOf('c2') < 0) return false;
+      t.clic('#liste-chantiers [data-groupe="faire"] [data-chouvrir="c2"]'); await t.pause(400);
+      return /Marchand/.test(t.texte('#vue-chantier')); },
+    'encours-compte': async () => { const n = st => String(t.stock('chantiers').filter(c => c.statut === st).length);
+      const tu = k => t.texte('#acc-chantiers [data-acct="' + k + '"] b');
+      return tu('travaux') === n('encours') && tu('programmer') === n('accepte') && tu('attente') === n('envoye') &&
+        await parBarre(t, 'chantiers') && vueActive(t) === 'vue-carnet'; },
+    'saisie-ligne': async () => !t.$('#aj-saisie') && (await parBarre(t, 'agenda'), /Ce mois-ci, jour par jour/.test(t.texte('#cal-histo'))),
+    'saisie-journee': async () => { if (t.$('#aj-jour')) return false; await ouvrirMaJournee(t); return t.texte('#modale-titre') === 'Ma journée'; },
     'plus-journee': async () => { t.clic('#barre [data-barre="plus"]'); await t.pause(200);
       t.clic('#modale [data-plus="journee"]'); await t.pause(300); return t.texte('#modale-titre') === 'Ma journée'; },
     'menu-outils': async () => await menu('cubage', 'vue-fichiers') && await menu('bois', 'vue-stock'),
-    'barre-aujourdhui': async () => { await parBarre(t, 'chantiers'); await parBarre(t, 'aujourdhui'); return vueActive(t) === 'vue-accueil'; },
+    'barre-aujourdhui': async () => { await parBarre(t, 'chantiers'); await parBarre(t, 'aujourdhui');
+      return vueActive(t) === 'vue-accueil' && t.texte('#barre [data-barre="aujourdhui"]').trim() === 'Accueil'; },
     'fiche-placer': async () => { t.w.BCUI._ouvrirChantier('c1', 'travaux'); await t.pause(350);
       if (!t.$('#f-planifier')) return false;
       t.clic('#f-planifier'); await t.pause(400);
       const ok = vueActive(t) === 'vue-calendrier' && /Vaux/.test(t.texte('#cal-planif') || '');
       t.clic('#cal-planif-fin'); await t.pause(400);
       return ok; },
-    'encours-signe': async () => /Signé · à programmer/.test(t.texte('#aj-encours [data-ajch="c1"]') || ''),
-    'encours-bloc': async () => { t.clic('#aj-encours [data-ajouvre="fiche:c4"]'); await t.pause(400);
+    'encours-signe': async () => { if (t.texte('#acc-chantiers [data-acct="programmer"] b') !== '1') return false;
+      t.clic('#acc-chantiers [data-acct="programmer"]'); await t.pause(400);
+      return vueActive(t) === 'vue-carnet' && /Signé · à programmer/.test(t.texte('#liste-chantiers [data-chouvrir="c1"]')); },
+    'encours-bloc': async () => { if (t.$('#aj-encours')) return false;
+      await parBarre(t, 'chantiers'); t.clic('#liste-chantiers [data-chouvrir="c4"]'); await t.pause(400);
       return vueActive(t) === 'vue-chantier' && /Essarts/.test(t.texte('#vue-chantier')); },
-    'retard-impaye': async () => /Facture impayée.*Montjoie.*Cabinet Dubois/.test(texteLignes(t, 'impaye:c3')) &&
-      await appuyerLigne(t, 'impaye:c3') && /Montjoie/.test(t.texte('#vue-chantier')),
+    'retard-impaye': async () => { if (!/dont 1 impayée/.test(t.texte('#acc-argent'))) return false;
+      if ((await parBarre(t, 'chantiers'), groupeB2(t, 'faire')).indexOf('c3') < 0) return false;
+      t.clic('#liste-chantiers [data-groupe="faire"] [data-chouvrir="c3"]'); await t.pause(400);
+      return /Montjoie/.test(t.texte('#vue-chantier')); },
     /* Lot d1 : Argent ▸ Mois ▸ À ce jour, toutes périodes ; le chiffre
        d'affaires de l'année dans Année, celui du mois dans Mois ; la TVA
        déductible dans l'onglet TVA, sur l'année. */
@@ -9906,28 +9875,31 @@ scenario('Cadre : chaque élément de l’accueil et de Mon entreprise a son nou
     'argent-tva': async () => { const d = FIN.balanceTva(t.stock('chantiers'), t.stock('depenses'), anBornes(), C.tauxLigne).deductible.total;
       await parBarre(t, 'argent'); t.clic('[data-vue="tva"]'); await t.pause(200);
       return d > 0 && sansBlancs(t.texte('#tva-corps [data-tva="deductible"]')) === sansBlancs('− ' + eur(d)); },
-    'encours-pose': async () => /posé demain/.test(t.texte('#aj-encours [data-ajch="c1"]') || ''),
+    'encours-pose': async () => { await parBarre(t, 'agenda'); await cliquerJour(t, JA(1));
+      const ok = /Vaux/.test(t.texte('#modale')); t.clic('#modale-x'); await t.pause(150); return ok; },
     'barre-modules': async () => { const vues = [];
       for (const o of ['chantiers', 'agenda', 'argent']) { await parBarre(t, o); vues.push(vueActive(t)); }
       return vues.join() === 'vue-carnet,vue-calendrier,vue-finances'; },
     'menu-entreprise': async () => await menu('stock', 'vue-stock2') && await menu('achats', 'vue-achats') &&
       await menu('vehicule', 'vue-carnetv') && await menu('rendements', 'vue-rendements'),
-    'autres-recommander': async () => { const n = !!t.$('#aj-autres [data-ajcle="stock"]') &&
-      /À recommander : (\d+)/.exec(texteLignes(t, 'stock'));
+    'autres-recommander': async () => { if (t.$('#aj-autres')) return false;
       t.clic('#b-menu'); await t.pause(200);
-      return !!n && new RegExp(n[1] + ' à recommander').test(t.texte('#modale [data-menu="stock"]')); },
-    'autres-vehicule': async () => !!t.$('#aj-autres [data-ajcle="vehicule:p1"]') &&
-      /échéance dépassée/.test(texteLignes(t, 'vehicule:p1')) &&
-      await appuyerLigne(t, 'vehicule:p1') && vueActive(t) === 'vue-echeancesv',
+      const n = /(\d+) à recommander/.exec(t.texte('#modale [data-menu="stock"]'));
+      t.clic('#modale-x'); await t.pause(150);
+      await parMenu(t, 'stock');
+      const k = /(\d+)\s*à recommander/.exec(t.texte('#stock-resume .kpi'));
+      return !!n && !!k && n[1] === k[1]; },
+    'autres-vehicule': async () => { t.clic('#b-menu'); await t.pause(200);
+      const tuile = /1 échéance dépassée/.test(t.texte('#modale [data-menu="vehicule"]'));
+      t.clic('#modale-x'); await t.pause(150);
+      await parMenu(t, 'vehicule'); t.clic('[data-vue="echeancesv"]'); await t.pause(250);
+      return tuile && vueActive(t) === 'vue-echeancesv' && /Contrôle technique — échue/.test(t.texte('#vue-echeancesv')); },
     'menu-notes': async () => { await parMenu(t, 'notes'); const z = t.$('#vue-notes #aj-notes');
       return vueActive(t) === 'vue-notes' && !!z && !t.$('#vue-accueil #aj-notes') && !!z.querySelector('[data-note="n1"]') &&
         !!z.querySelector('[data-notesup="n1"]') && !!z.querySelector('[data-nt-coche="i1"]') &&
         !!z.querySelector('[data-nt-supitem="i1"]') && !!z.querySelector('[data-nt-ajout="n1"]'); },
     'plus-note': async () => { await plusNote(t); return t.texte('#modale-titre') === 'Une note à moi-même'; },
-    /* En dernier dans le tableau : la ligne chassée ne sert plus aux autres. */
-    'masquer': async () => { const k = 'relancer:c2';
-      t.clic('[data-ajmasque="' + k + '"]'); await t.pause(250);
-      return !ligneAuj(t, k) && (t.stock('masques') || {})[k] === C.jourCle(Date.now()); }
+    'masquer': async () => !t.$('#vue-accueil [data-ajmasque]') && !t.$('#vue-accueil [data-ajcle]'),
   };
   const lignes = retraits5b();
   verifierVrai('l’inventaire porte le tableau du lot 5b (' + lignes.length + ' lignes)', lignes.length >= 20);
@@ -9987,19 +9959,29 @@ scenario('Inventaire r1 : chaque élément d’Aujourd’hui et de l’Agenda a 
   const ligneCh = id => (t.$('#aj-encours [data-ajch="' + id + '"]') || {}).textContent || '';
   const fermer = async () => { if (!t.$('#modale').hidden) { t.clic('#modale-x'); await t.pause(150); } };
   const PREUVES = {
-    'r1-saisie': async () => { const h = t.$('#aj-haut'); if (!h || h.firstElementChild.id !== 'aj-saisie') return false;
-      t.clic('#aj-jour'); await t.pause(300); return t.texte('#modale-titre') === 'Ma journée'; },
-    'r1-retard': async () => t.$$('#aj-retard [data-ajcle]').map(l => l.dataset.ajcle).join() === 'impaye:imp,afacturer:fac,relancer:dv',
-    'r1-office': async () => { const b = t.$('#aj-jours [data-ajouvre="jour:' + C.minuit(JA(-1)) + '"]');
-      if (!b || !/○/.test(b.textContent)) return false;
-      b.click(); await t.pause(450);
+    'r1-saisie': async () => { if (t.$('#aj-saisie')) return false;
+      await ouvrirMaJournee(t); return t.texte('#modale-titre') === 'Ma journée'; },
+    'r1-retard': async () => { if (t.$('#aj-retard')) return false;
+      await parBarre(t, 'chantiers'); const g = groupeB2(t, 'faire');
+      return ['imp', 'fac', 'dv'].every(id => g.indexOf(id) >= 0); },
+    'r1-office': async () => { if (t.$('#aj-jours')) return false;
+      await agenda(); await cliquerJour(t, JA(-1));
       return /Comptée d’office/.test(t.texte('#fj-office') || '') && !!t.$('#fj-preciser') && !!t.$('#fj-nonla'); },
-    'r1-plusdejour': async () => /plus de jour posé/.test(ligneCh('ret')),
-    'r1-autres': async () => { const a = t.$('#aj-autres');
-      return !!a && !a.open && t.$$('#aj-autres [data-ajcle]').map(l => l.dataset.ajcle).join() === 'sauvegarde,stock,vehicule:p1' &&
-        await appuyerLigne(t, 'stock') && vueActive(t) === 'vue-stock2'; },
-    'r1-pose': async () => /posé demain/.test(ligneCh('dem')),
-    'r1-devisafaire': async () => /Devis à faire · annoncé il y a 4 j · pas encore repéré/.test(ligneCh('info')),
+    'r1-plusdejour': async () => { t.w.BCUI._ouvrirChantier('ret'); await t.pause(350);
+      return /plus de jour posé/.test(t.texte('#vue-chantier .fi-etat')); },
+    'r1-autres': async () => { if (t.$('#aj-autres')) return false;
+      t.clic('#b-menu'); await t.pause(200);
+      const ok = /1 à recommander/.test(t.texte('#modale [data-menu="stock"]')) &&
+        /échéance/.test(t.texte('#modale [data-menu="vehicule"]'));
+      t.clic('#modale-x'); await t.pause(150);
+      await parMenu(t, 'sauvegarde');
+      return ok && !!t.$('#s-etat .sv-vieux'); },
+    'r1-pose': async () => { await agenda(); await cliquerJour(t, JA(1));
+      const ok = /Posé demain/.test(t.texte('#modale')); await fermer(); return ok; },
+    'r1-devisafaire': async () => { await parBarre(t, 'chantiers');
+      if (!/Annoncé il y a 4 j · devis à faire/.test(t.texte('#liste-chantiers [data-chouvrir="info"]'))) return false;
+      t.clic('#liste-chantiers [data-chouvrir="info"]'); await t.pause(400);
+      return /annoncé le .* · repérage facultatif/.test(t.texte('#vue-chantier [data-etape="0"] summary small')); },
     /* Lot r1b : en retard le jour même de la fin de validité, sans préavis. */
     'r1-devis0': async () => {
       const a = reste => { for (let k = -45; k < 0; k++) {
@@ -10012,11 +9994,14 @@ scenario('Inventaire r1 : chaque élément d’Aujourd’hui et de l’Agenda a 
       !!t.$('#aj-bulle #ajb-ok'),
     'r1-notes': async () => { await parMenu(t, 'notes');
       return vueActive(t) === 'vue-notes' && !!t.$('#vue-notes [data-note="n1"]'); },
-    'r1-encours': async () => { const e = t.$$('#aj-encours .aj-etape').map(p => Number(p.dataset.etape));
-      return e.length >= 4 && e.every((x, i) => !i || x > e[i - 1]); },
-    'r1-prelevements': async () => /Assurance/.test(t.texte('#aj-prelevements') || ''),
-    'r1-derniers': async () => t.$$('#aj-jours [data-ajouvre^="journee:"]').length >= 1 &&
-      t.$$('#aj-jours [data-ajouvre^="jour:"]').length >= 1 && !!t.$('#aj-jours [data-ajouvre="agenda:"]'),
+    'r1-encours': async () => { if (t.$('#aj-encours') || t.$$('#acc-chantiers [data-acct]').length !== 4) return false;
+      await parBarre(t, 'chantiers');
+      const g = t.$$('#liste-chantiers [data-groupe]').map(x => x.dataset.groupe);
+      const ordre = ['faire', 'travaux', 'factures', 'devis', 'payes', 'anciens', 'sansuite'];
+      return g.length >= 3 && g.every((x, i) => !i || ordre.indexOf(x) > ordre.indexOf(g[i - 1])); },
+    'r1-prelevements': async () => /Assurance/.test(t.texte('#acc-prel') || ''),
+    'r1-derniers': async () => { if (t.$('#aj-jours')) return false;
+      await agenda(); return /Ce mois-ci, jour par jour/.test(t.texte('#cal-histo')); },
     'r1-grille': async () => { await agenda();
       return t.$$('#cal-grille [data-jour]').length >= 28 && !!t.$('#cal-prec') && !!t.$('#cal-auj') && !!t.$('#cal-suiv') &&
         !!t.$('#cal-grille .cal-prel'); },
@@ -10059,20 +10044,15 @@ scenario('Inventaire r1 : chaque élément d’Aujourd’hui et de l’Agenda a 
       await fermer(); return ok; },
     'r1-x-trancher-auj': async () => !t.$('[data-ajcle^="trancher:"]') && !/non saisie/.test(t.texte('#vue-accueil')),
     'r1-x-notes-auj': async () => !t.$('#vue-accueil #aj-notes') && !/Mes notes/.test(t.texte('#vue-accueil')),
-    /* En dernier : la ligne chassée ne sert plus aux autres. */
-    'r1-masquer': async () => { const k = 'impaye:imp';
-      t.clic('[data-ajmasque="' + k + '"]'); await t.pause(250);
-      return !ligneAuj(t, k) && (t.stock('masques') || {})[k] === C.jourCle(Date.now()); }
+    'r1-x-masquer': async () => !t.$('#vue-accueil [data-ajmasque]') && !t.$('#vue-accueil [data-ajcle]'),
   };
   const lignes = retraitsR1();
   verifierVrai('l’inventaire porte le tableau du lot r1 (' + lignes.length + ' lignes)', lignes.length >= 25);
   verifier('chaque ligne a sa preuve', [], lignes.filter(l => !PREUVES[l.cle]).map(l => l.cle));
   verifier('chaque preuve a sa ligne', [], Object.keys(PREUVES).filter(k => !lignes.some(l => l.cle === k)));
-  verifier('les retraits, et eux seuls, sont dits « retiré (03/11) »', [],
+  verifier('les retraits, et eux seuls, sont dits « retiré »', [],
     lignes.filter(l => /^r1-x-/.test(l.cle) !== /^retiré/.test(l.endroit)).map(l => l.cle));
-  /* Le × en dernier, quel que soit l'ordre du tableau. */
-  const ordre = lignes.filter(l => l.cle !== 'r1-masquer').concat(lignes.filter(l => l.cle === 'r1-masquer'));
-  for (const l of ordre) {
+  for (const l of lignes) {
     if (!PREUVES[l.cle]) continue;
     await auj();
     verifierVrai(l.element + ' → ' + l.endroit, await PREUVES[l.cle]());
@@ -10095,9 +10075,8 @@ scenario('Facture à faire : dès le lendemain de « Terminé », pas le jour m�
   verifier('l’alerte du carnet : hier et avant, pas ce matin', ['c2', 'c3'],
     al.map(a => a.chantier.id).sort());
   verifierVrai('« 1 jour » au singulier', /terminé il y a 1 jour, pas/.test(al.filter(a => a.chantier.id === 'c2')[0].texte));
-  verifierVrai('Aujourd’hui : la ligne d’hier est là', !!ligneAuj(t, 'afacturer:c2'));
-  verifierVrai('et celle d’il y a dix jours', !!ligneAuj(t, 'afacturer:c3'));
-  verifierVrai('mais pas celle du jour même', !ligneAuj(t, 'afacturer:c1'));
+  /* 4.99.1 : l'Accueil compte ce qui est à facturer, tous les terminés. */
+  verifierVrai('l’Accueil compte les trois terminés à facturer', /3 chantiers terminés/.test(t.texte('#acc-argent')));
   /* Les deux écrans disent la même chose : le carnet l'a dans « À traiter ». */
   await parBarre(t, 'chantiers'); t.clic('[data-vue="carnet"]'); await t.pause(300);
   const at = t.texte('[data-groupe="faire"]') || '';
@@ -10163,7 +10142,7 @@ scenario('Argent ▸ Mois ▸ À ce jour : rien à facturer, pas de ligne', asyn
 });
 
 /* --------------------------------------------------------------------- */
-scenario('Stock : « à recommander » compte le réservé, comme Aujourd’hui et le ☰ (S2)', async () => {
+scenario('Stock : « à recommander » compte le réservé, comme le ☰ (S2)', async () => {
   const art = (id, nom, seuil, mv) => ({ id, nom, type: 'protection', unite: 'unite', seuil, maj: Date.now(), mouvements: mv });
   const t = await ouvrir(Object.assign({}, VIDE, {
     chantiers: [chA('c1', { nom: 'Vaux', statut: 'accepte' })],
@@ -10173,16 +10152,15 @@ scenario('Stock : « à recommander » compte le réservé, comme Aujourd’hui 
         { sens: 'sortie', etat: 'engage', qte: 300, chantier: 'c1', date: JA(-1) }]),
       art('a3', 'Répulsif', 10, [{ sens: 'entree', qte: 500, prix: 1, date: JA(-10) }])]
   }));
-  const nAuj = /À recommander : (\d+)/.exec(texteLignes(t, 'stock'));
   t.clic('#b-menu'); await t.pause(200);
   const nMenu = /(\d+) à recommander/.exec(t.texte('#modale [data-menu="stock"]'));
   t.clic('#modale-x'); await t.pause(150);
   await parMenu(t, 'stock');
   const kpi = t.texte('#stock-resume .kpi');
   const nStock = /(\d+)\s*à recommander/.exec(kpi);
-  verifierVrai('les trois comptes existent', !!nAuj && !!nMenu && !!nStock);
+  verifierVrai('les deux comptes existent', !!nMenu && !!nStock);
   verifier('Stock dit 2', '2', nStock && nStock[1]);
-  verifier('le même chiffre qu’Aujourd’hui et que le ☰', [nAuj[1], nMenu[1]], [nStock[1], nStock[1]]);
+  verifier('le même chiffre que le ☰', nMenu[1], nStock[1]);
   const liste = t.texte('#stock-alertes');
   verifierVrai('la liste nomme la gaine (sous le seuil) : ' + liste, /Gaine/.test(liste) && /seuil à 100/.test(liste));
   verifierVrai('et le tuteur dont les chantiers signés prennent trop', /Tuteur/.test(liste) && /il en manque 100/.test(liste));
@@ -10929,15 +10907,15 @@ function preuvesB1() {
         return ok;
       };
       let tout = true;
-      /* Aujourd'hui : l'impayée ouvre l'étape Payé ; « À programmer ▸ Estimer »
-         est parti au lot r1 : la ligne de Chantiers en cours ouvre l'étape en
-         cours, et l'estimation est dans l'étape Devis. */
-      await parBarre(t, 'aujourdhui');
-      t.clic('[data-ajcle="impaye:c"] [data-ajouvre]'); await t.pause(400);
-      tout = await sur('Aujourd’hui ▸ facture impayée', 'Charles', '4') && tout;
-      await parBarre(t, 'aujourdhui');
-      t.clic('#aj-encours [data-ajch="g"]'); await t.pause(400);
-      tout = await sur('Aujourd’hui ▸ Chantiers en cours', 'Gaston', String(t.w.BCC.etapeChantier(chB1(t, 'g')))) && tout;
+      /* 4.99.1 : les lignes d'Aujourd'hui sont parties (l'impayée y ouvrait
+         l'étape Payé, Chantiers en cours l'étape en cours) ; leurs portes
+         sont celles de la liste de Chantiers. */
+      await parBarre(t, 'chantiers');
+      t.clic('#liste-chantiers [data-groupe="faire"] [data-chouvrir="c"]'); await t.pause(400);
+      tout = await sur('Chantiers ▸ À faire maintenant ▸ facture impayée', 'Charles', '4') && tout;
+      await parBarre(t, 'chantiers');
+      t.clic('#liste-chantiers [data-chouvrir="g"]'); await t.pause(400);
+      tout = await sur('Chantiers ▸ ligne du chantier', 'Gaston', String(t.w.BCC.etapeChantier(chB1(t, 'g')))) && tout;
       /* L'Agenda : « Fiche » de la fiche du jour. */
       await parBarre(t, 'agenda');
       await cliquerJour(t, JCAL(5));
@@ -11191,6 +11169,24 @@ async function listeB2(t) {
   await parBarre(t, 'chantiers');
   return t;
 }
+/* Ma journée s'ouvre par le + : la ligne de saisie d'Aujourd'hui est partie
+   avec l'accueil de la 4.99.1. */
+/* 4.99.1 : une journée se rouvre par l'Agenda, sa fiche du jour (Derniers
+   jours d'Aujourd'hui jusqu'en 4.99.0). Une journée sans chantier n'a pas
+   de ligne : « Modifier ma journée » l'ouvre. */
+async function rouvrirJournee(t, id) {
+  if (!t.$('#modale').hidden) { t.clic('#modale-x'); await t.pause(150); }
+  const j = (t.stock('journees') || []).filter(x => x.id === id)[0];
+  await parBarre(t, 'agenda');
+  if (j) await cliquerJour(t, j.date);
+  if (t.$('#modale [data-fjmj="' + id + '"]')) t.clic('#modale [data-fjmj="' + id + '"]');
+  else t.clic('#fj-travaille');
+  await t.pause(450);
+}
+async function ouvrirMaJournee(t) {
+  await parBarre(t, 'plus');
+  t.clic('#modale [data-plus="journee"]'); await t.pause(350);
+}
 async function plusChantier(t) {
   await parBarre(t, 'plus');
   t.clic('#modale [data-plus="chantier"]'); await t.pause(300);
@@ -11230,8 +11226,9 @@ function preuvesB2() {
         /* Lot r1b : les jours passés ne relancent plus, rt est en travaux. */
         groupeB2(t, 'travaux').indexOf('rt') >= 0 && !/chantier pas encore terminé/.test(situB2(t, 'rt')) &&
         !t.$('#bandeau-alertes');
+      /* 4.99.1 : l'Accueil les compte dans L'argent qui attend. */
       await parBarre(t, 'aujourdhui');
-      return ok && !!ligneAuj(t, 'impaye:fi') && !!ligneAuj(t, 'afacturer:tf'); },
+      return ok && /dont 1 impayée/.test(t.texte('#acc-argent')) && /chantiers? terminés?/.test(t.texte('#acc-argent')); },
     'Bouton « Nouveau chantier »': async () => { const t = await voir();
       if (t.$('#c-nouveau')) return false;
       await plusChantier(t);
@@ -11477,10 +11474,10 @@ scenario('Création courte : + ▸ Chantier, puis la fiche sur Infos et Devis (l
   t.clic('#modale-x'); await t.pause(150);
   await parBarre(t, 'chantiers');
   verifier('il est dans Chantiers ▸ Devis', [c.id], groupeB2(t, 'devis'));
-  await parBarre(t, 'aujourdhui');
-  /* Lot r1 : « Devis à faire » se dit sur la ligne du chantier. */
-  verifierVrai('et dans Aujourd’hui ▸ Chantiers en cours, « Devis à faire »',
-    /Devis à faire/.test(t.texte('#aj-encours [data-ajch="' + c.id + '"]') || ''));
+  /* Lot r1 : « devis à faire » se dit sur la ligne du chantier, dans
+     Chantiers depuis la 4.99.1. */
+  verifierVrai('sa ligne dit « devis à faire »',
+    /devis à faire/.test(t.texte('#liste-chantiers [data-chouvrir="' + c.id + '"]') || ''));
 
   /* Rien de quoi le nommer : la feuille le dit et ne crée rien. */
   await plusChantier(t);
@@ -11514,24 +11511,26 @@ scenario('Création depuis une estimation : Rendements ▸ Estimer ▸ Créer le
 
 /* --------------------------------------------------------------------- */
 scenario('C1 : un chantier « Devis à envoyer » dit « Devis à faire » sur sa ligne (lots b2, r1)', async () => {
-  /* Bientôt est parti au lot r1 (A2) : « Devis à faire » se dit sur la
-     ligne du chantier, à l'étape Infos de Chantiers en cours. */
+  /* Bientôt est parti au lot r1 (A2) : « devis à faire » se dit sur la
+     ligne du chantier ; dans la liste de Chantiers depuis la 4.99.1 (Chantiers
+     en cours d'Aujourd'hui avant). Pas repéré : « Annoncé … » ; repéré :
+     « Repéré le … ». */
   const t = await ouvrir(Object.assign({}, VIDE, B2()));
-  await parBarre(t, 'aujourdhui');
-  const l = id => { const e = t.$('#aj-encours [data-ajch="' + id + '"]');
-    return e && /Devis à faire/.test(e.textContent) ? e : null; };
+  await parBarre(t, 'chantiers');
+  const l = id => { const e = t.$('#liste-chantiers [data-chouvrir="' + id + '"]');
+    return e && /devis à faire/.test(e.textContent) ? e : null; };
   verifierVrai('pas encore repéré', l('dv') &&
-    /annoncé il y a 3 j · pas encore repéré/.test(l('dv').textContent));
-  verifierVrai('repéré', l('dr') && /repéré il y a 2 j/.test(l('dr').textContent) &&
-    !/pas encore repéré/.test(l('dr').textContent));
+    /Annoncé il y a 3 j · devis à faire/.test(l('dv').textContent));
+  verifierVrai('repéré', l('dr') && /Repéré le .* · devis à faire/.test(l('dr').textContent) &&
+    !/Annoncé/.test(l('dr').textContent));
   verifierVrai('un devis envoyé n’en fait pas', !l('en'));
   verifier('plus de « Repérage à faire »', null, /Repérage à faire/.exec(t.texte('#vue-accueil')));
-  /* Le geste « Devis envoyé » de la fiche : la ligne s'en va. */
+  /* Le geste « Devis envoyé » de la fiche : la ligne ne le dit plus. */
   await listeB2(t);
   t.clic('[data-chouvrir="dv"]'); await t.pause(400);
   t.clic('#f-envoye'); await t.pause(400);
-  await parBarre(t, 'aujourdhui');
-  verifier('le devis parti, la ligne s’en va', null, l('dv'));
+  await parBarre(t, 'chantiers');
+  verifier('le devis parti, la ligne ne dit plus « devis à faire »', null, l('dv'));
   verifierVrai('l’autre reste', !!l('dr'));
   verifier('aucune erreur', [], t.erreurs);
 });
@@ -11573,15 +11572,17 @@ const chR2 = (t, id) => (etatR2(t).chantiers || []).filter(c => c.id === id)[0];
 const jrR2 = t => t.stock('journees') || [];
 /* Taper une durée dans ses deux cases, comme au doigt. */
 const dureeR2 = (t, base, h, m) => { t.saisir(base, h); t.saisir(base + '-m', m); };
-const ouvrirMjR2 = async t => { t.clic('#aj-jour'); await t.pause(350); };
+const ouvrirMjR2 = async t => { await ouvrirMaJournee(t); };
 
 scenario('Lot r2 : « Pas de repérage » se choisit et se défait', async () => {
   const t = await ouvrir(Object.assign({}, VIDE, {
     cfg: { heuresJour: 8, journeesMigrees: true },
     chantiers: [chA('c1', { nom: 'Vaux', statut: 'devis', aDevis: true, dateEntree: JA(-3) })]
   }));
-  const ligne = () => t.texte('#vue-accueil [data-ajch="c1"]') || '';
-  verifierVrai('avant : Aujourd’hui dit « pas encore repéré »', /pas encore repéré/.test(ligne()));
+  /* La ligne de Chantiers depuis la 4.99.1 (Aujourd'hui avant). */
+  const ligne = () => t.texte('#liste-chantiers [data-chouvrir="c1"]') || '';
+  await parBarre(t, 'chantiers');
+  verifierVrai('avant : la ligne dit « Annoncé … · devis à faire »', /Annoncé il y a 3 j · devis à faire/.test(ligne()));
   await ficheB1(t, 'c1');
   verifierVrai('l’étape Infos propose « Pas de repérage »', !!t.$('#f-sansreperage'));
   verifierVrai('le résumé dit « repérage facultatif »', /repérage facultatif/.test(resumeB1(t, 0)));
@@ -11591,16 +11592,16 @@ scenario('Lot r2 : « Pas de repérage » se choisit et se défait', async () =>
   verifierVrai('et ne le réclame plus : ni le résumé, ni l’aide',
     !/repérage facultatif/.test(resumeB1(t, 0)) && /pas de repérage/.test(resumeB1(t, 0)) &&
     !/Facultatif : un chantier peut passer/.test(etapeB1(t, 0)) && !t.$('#f-sansreperage'));
-  await parBarre(t, 'aujourdhui');
-  verifierVrai('Aujourd’hui non plus', /Devis à faire/.test(ligne()) && !/repéré/.test(ligne()));
+  await parBarre(t, 'chantiers');
+  verifierVrai('la ligne ne le réclame pas non plus', /devis à faire/.test(ligne()) && !/repér/i.test(ligne()));
   await ficheB1(t, 'c1');
   t.clic('#f-reperage-oui'); await t.pause(450);
   verifier('défait : le choix s’en va', false, chB1(t, 'c1').sansReperage);
   verifier('et la fenêtre du repérage s’ouvre', 'Noter le repérage', t.texte('#modale-titre'));
   t.clic('#modale-x'); await t.pause(200);
   verifierVrai('« Pas de repérage » revient', !!t.$('#f-sansreperage') && /repérage facultatif/.test(resumeB1(t, 0)));
-  await parBarre(t, 'aujourdhui');
-  verifierVrai('et Aujourd’hui le redit', /pas encore repéré/.test(ligne()));
+  await parBarre(t, 'chantiers');
+  verifierVrai('et la ligne n’a pas bougé', /Annoncé il y a 3 j · devis à faire/.test(ligne()));
   verifier('aucune erreur', [], t.erreurs);
 });
 
@@ -11703,8 +11704,7 @@ scenario('Lot r2 : heures et minutes — 0 h 40 de trajet, 7 h 20 sur une presta
   const j = jrR2(t)[0] || {};
   verifier('enregistré en heures décimales', [7.333, 0.667, 0.667, 8],
     [(j.postes || [])[0] && j.postes[0].heures, (j.postes || [])[1] && j.postes[1].heures, j.trajet, j.productif]);
-  await parBarre(t, 'aujourdhui');
-  t.clic('[data-ajouvre="journee:' + j.id + '"]'); await t.pause(450);
+  await rouvrirJournee(t, j.id);
   verifier('relu en heures et minutes', ['7', '20', '0', '40', '0', '40'],
     ['[data-psth="0"]', '[data-pstm="0"]', '[data-psth="1"]', '[data-pstm="1"]', '#mj-trajet', '#mj-trajet-m']
       .map(s => t.$(s) ? t.$(s).value : null));
@@ -11787,8 +11787,7 @@ scenario('Lot r2 : le temps productif — non réparti, réparti, une seule pres
     C0.avancement(chR2(t, 'c1')).lignes.map(l => l.fait));
 
   /* La même, répartie 4 h / 3 h : les rendements sont nourris. */
-  await parBarre(t, 'aujourdhui');
-  t.clic('[data-ajouvre="journee:' + nr.id + '"]'); await t.pause(450);
+  await rouvrirJournee(t, nr.id);
   t.clic('#pst-rep'); await t.pause(150);
   dureeR2(t, '#pst-h-0', '4', ''); dureeR2(t, '#pst-h-1', '2', '');
   verifierVrai('réparties, leur somme doit faire le productif', /Les prestations font 6 h, le temps productif 7 h/.test(t.texte('#mj-horsprod')));
@@ -11810,8 +11809,7 @@ scenario('Lot r2 : le temps productif — non réparti, réparti, une seule pres
   verifier('7 h pour elle', [7, 1], [(un.postes || [])[0] && un.postes[0].heures, un.nonProd]);
 
   /* Une ancienne journée se relit et se réenregistre à l'identique. */
-  await parBarre(t, 'aujourdhui');
-  t.clic('[data-ajouvre="journee:jv"]'); await t.pause(450);
+  await rouvrirJournee(t, 'jv');
   verifier('relue : 7 h sur place dont 6 productives, 1 h de route', ['7', '6', '1'],
     [t.$('#mj-total').value, t.$('#mj-prod').value, t.$('#mj-trajet').value]);
   t.clic('#mj-ok'); await t.pause(600);
@@ -11908,8 +11906,7 @@ scenario('Lot r2 : une seule journée par chantier et par jour', async () => {
   verifier('une seule journée en base', 4, n());
 
   /* En modification : déplacer la journée d'hier sur aujourd'hui est refusé. */
-  await parBarre(t, 'aujourdhui');
-  t.clic('[data-ajouvre="journee:ja"]'); await t.pause(450);
+  await rouvrirJournee(t, 'ja');
   t.choisir('#mj-date', jourISO(Date.now())); await t.pause(200);
   verifierVrai('l’écran le dit, et propose l’autre', /Savigny a déjà une journée/.test(t.texte('#mj-doublon')) && !!t.$('#mj-autre'));
   t.clic('#mj-ok'); await t.pause(500);
@@ -13466,17 +13463,16 @@ scenario('Mes notes (lot f) : « N lignes : en faire N éléments » découpe à
   verifier('aucune erreur', [], t.erreurs);
 });
 
-scenario('Sauvegarde (lot f) : un écran à elle, le ☰ et Aujourd’hui y mènent', async () => {
+scenario('Sauvegarde (lot f) : un écran à elle, le ☰ y mène', async () => {
   const t = await ouvrir(Object.assign({}, VIDE, { export: Date.now() - 31 * 86400000,
     chantiers: [{ id: 'c1', nom: 'Vaux', statut: 'encours', lignes: [], temps: [], maj: Date.now() }] }));
-  verifierVrai('la ligne d’Aujourd’hui mène à l’écran', await appuyerLigne(t, 'sauvegarde') && vueActive(t) === 'vue-sauvegarde');
+  /* 4.99.1 : l'Accueil n'y mène plus (demande du 10/12) ; le ☰ seul. */
+  verifierVrai('l’Accueil ne porte plus de ligne de sauvegarde', !t.$('#vue-accueil [data-ajcle]'));
+  await parMenu(t, 'sauvegarde');
+  verifier('le ☰ mène à l’écran', 'vue-sauvegarde', vueActive(t));
   verifier('titré', 'Sauvegarde', t.texte('#b-ecran'));
   verifierVrai('à 31 jours, l’état est en rouge', t.$('#s-etat .sv-vieux') && /il y a 1 mois/.test(t.texte('#s-etat')));
   verifierVrai('il dit ce que le fichier emportera', /emportera 1 chantier/.test(t.texte('#s-etat')));
-  verifierVrai('le retour ramène à Aujourd’hui', /Aujourd’hui/.test(t.$('#b-retour').getAttribute('aria-label')));
-  t.clic('#b-retour'); await t.pause(300);
-  verifier('et il y ramène', 'vue-accueil', vueActive(t));
-  await parMenu(t, 'sauvegarde');
   verifierVrai('par le ☰, le retour ramène au ☰', /Le reste de Sylve/.test(t.$('#b-retour').getAttribute('aria-label')));
   verifierVrai('Tout sauvegarder, en gros', /Tout sauvegarder/.test(t.texte('#s-tout')) && t.$('#s-tout').classList.contains('sv-large'));
   /* Restaurer : le même parcours qu'avant, qui demande un fichier. */
@@ -13492,13 +13488,11 @@ scenario('Sauvegarde (lot f) : un écran à elle, le ☰ et Aujourd’hui y mèn
   verifierVrai('dont le retour ramène à la Sauvegarde', /Sauvegarde/.test(t.$('#b-retour').getAttribute('aria-label')));
   t.clic('#b-retour'); await t.pause(300);
   verifier('et il y ramène', 'vue-sauvegarde', vueActive(t));
-  /* Tout sauvegarder : la copie part, l'état et Aujourd'hui suivent. */
+  /* Tout sauvegarder : la copie part, l'état suit. */
   t.w.HTMLAnchorElement.prototype.click = function () {};
   t.clic('#s-tout'); await t.pause(600);
   verifierVrai('la date de sauvegarde est notée', Date.now() - (t.stock('export') || 0) < 60000);
   verifierVrai('l’état n’est plus rouge', !t.$('#s-etat .sv-vieux') && /aujourd’hui/.test(t.texte('#s-etat')));
-  await parBarre(t, 'aujourdhui');
-  verifierVrai('la ligne d’Aujourd’hui est tombée', !ligneAuj(t, 'sauvegarde'));
   /* Un ancien chemin vers la zone des Réglages mène à l'écran. */
   const lien = t.d.createElement('button'); lien.dataset.versregl = 'sauvegarde'; t.d.body.appendChild(lien);
   lien.click(); await t.pause(300);
