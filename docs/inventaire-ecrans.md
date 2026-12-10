@@ -167,7 +167,7 @@ preuve sans ligne, le fait crier.
 |---|---|---|
 | Accueil ▸ marque (logo, « Sylve », sous-titre) | Écran de démarrage | `demarrage-marque` |
 | Accueil ▸ ⚙ | ☰ ▸ Réglages | `menu-reglages` |
-| Accueil ▸ rappel de sauvegarde | Aujourd'hui ▸ Autres rappels, repliés en bas (En retard jusqu'en 4.91) : « Sauvegarde à faire » → ☰ ▸ Sauvegarde (carte Sauvegarde des Réglages) | `autres-sauvegarde` |
+| Accueil ▸ rappel de sauvegarde | Aujourd'hui ▸ Autres rappels, repliés en bas (En retard jusqu'en 4.91) : « Sauvegarde à faire » → ☰ ▸ Sauvegarde, écran à elle depuis le lot f (carte Sauvegarde des Réglages jusqu'en 4.97) | `autres-sauvegarde` |
 | Accueil ▸ rappel « journées à trancher » | Remplacé par la journée d'office (lot r1) : le jour posé et confirmé compte le lendemain, marqué ○ dans Aujourd'hui ▸ Derniers jours ; sa fiche du jour propose Préciser ma journée et Je n'y étais pas (« à trancher » jusqu'en 4.91) | `office` |
 | Accueil ▸ rappel d'échéances des charges fixes | Aujourd'hui ▸ Prélèvements à venir (7 jours, ou le préavis s'il est plus long ; total) → Argent ▸ Dépenses, bloc Charges fixes (Argent ▸ Charges fixes jusqu'en 4.94) | `prelevements` |
 | Accueil ▸ rappel de devis en attente | Aujourd'hui ▸ En retard « Relancer le devis ? » le jour de la fin de validité et après (à 7 jours avant en 4.92, Bientôt jusqu'en 4.91), un par devis → sa fiche (la liste filtrée reste dans Chantiers) | `retard-relancer` |

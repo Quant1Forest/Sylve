@@ -58,6 +58,10 @@ const FILTRE = POSITIONNELS[1] || '';
 const html = fs.readFileSync(APP, 'utf8');
 
 let ok = 0, ko = 0;
+/* Les fenêtres ouvertes par le scénario en cours, fermées à sa fin. Restées
+   ouvertes, chacune gardait sa page et ses minuteries : au lot f, un
+   processus qui jouait une cinquantaine de scénarios a manqué de mémoire. */
+let fenetres = [];
 const scenarios = [];
 const scenario = (nom, fn) => scenarios.push({ nom, fn });
 
@@ -133,7 +137,9 @@ function ouvrir(graines, options) {
     });
     const apresJsdom = performance.now();
     mesure.jsdom += apresJsdom - avantJsdom;
-    mesure.ouvertures++;    const erreurs = [];
+    mesure.ouvertures++;
+    fenetres.push(dom.window);
+    const erreurs = [];
     dom.window.addEventListener('error', e => erreurs.push(e.message));
     dom.window.console.error = (...a) => erreurs.push(a.join(' '));
     const plafond = options.attente || 8000;
@@ -314,8 +320,7 @@ scenario('Corbeille : supprimer, retrouver, effacer pour de bon', async () => {
   t.clic('[data-chouvrir="c1"]'); await t.pause(250);
   t.clic('#f-sup'); await t.pause(400);
   verifier('le chantier a quitté la liste', 0, t.stock('chantiers').length);
-  t.clic('[data-regl="general"]');
-  t.clic('#s-recuperer'); await t.pause(450);
+  await parMenu(t, 'corbeille');
   verifierVrai('il est dans la corbeille', t.$('[data-repecher]'));
   t.clic('[data-repecher]'); await t.pause(500);
   verifier('il est revenu', 1, t.stock('chantiers').length);
@@ -330,9 +335,10 @@ scenario('Réglages : quatre onglets et des zones qui défilent', async () => {
   t.clic('[data-regl="ent"]'); await t.pause(120);
   const zones = t.$$('#regl-corps .reg-titre').filter(e => !e.hidden).map(e => e.textContent);
   /* Le fourre-tout « Général » a été éclaté : la journée de travail, le
-     véhicule et les relances ont chacun leur zone et leur titre. */
+     véhicule et les relances ont chacun leur zone et leur titre. Lot f :
+     Mon entreprise quitte Général et passe en tête. */
   verifier('les zones de l\'entreprise, dans l\'ordre',
-    ['Ma journée de travail', 'Véhicule', 'Relances et calendrier',
+    ['Mon entreprise', 'Ma journée de travail', 'Véhicule', 'Relances et calendrier',
       'Listes déroulantes', 'Stock et fournitures', 'Financier', 'Import de données'], zones);
   verifier('aucun second niveau d\'onglets', 0, t.$$('#regl-sous').length);
   verifier('aucune erreur', [], t.erreurs);
@@ -376,8 +382,9 @@ scenario('Sauvegarde : le rappel compte toutes les données', async () => {
   verifierVrai('le rappel est sur Aujourd’hui', ligneAuj(t, 'sauvegarde'));
   verifierVrai('il dit ce qu\'il y a à sauvegarder', /chantier/.test(texteLignes(t, 'sauvegarde')));
   await appuyerLigne(t, 'sauvegarde');
-  verifierVrai('il ouvre les Réglages', t.$('#vue-reglages.actif'));
-  verifierVrai('sur la carte Sauvegarde', t.$('#c-sauvegarde') && !t.$('#c-sauvegarde').hidden);
+  /* Lot f : la Sauvegarde a son écran, sorti des Réglages. */
+  verifier('il ouvre l’écran Sauvegarde', 'vue-sauvegarde', vueActive(t));
+  verifierVrai('qui dit ce que le fichier emportera', /emportera 1 chantier/.test(t.texte('#s-etat')));
   verifier('aucune erreur', [], t.erreurs);
 });
 
@@ -2239,7 +2246,7 @@ scenario('Mes notes : dans ☰ ▸ Mes notes, des éléments à cocher', async (
   t.clic('[data-notesup]'); await t.pause(450);
   verifier('plus aucune note', 0, base().length);
   verifierVrai('et la zone le dit', /Le \+ en bas ▸ Note/.test(zone().textContent));
-  t.clic('#s-recuperer'); await t.pause(450);
+  await parMenu(t, 'corbeille');
   verifierVrai('elle est dans la corbeille', /Chantiers à venir/.test(t.texte('#s-recup')));
   t.clic('[data-repecher]'); await t.pause(500);
   verifier('récupérée', 1, base().length);
@@ -2287,7 +2294,7 @@ scenario('Réglages : « Ce qui a changé » en bas de Général, la corbeille s
   const dernier = autres.filter(e => !(e.dataset.sous === 'maj'));
   verifierVrai('elle vient après toutes les autres cartes de Général',
     dernier.every(e => e.compareDocumentPosition(maj) & 4));
-  t.clic('#s-recuperer'); await t.pause(450);
+  await parMenu(t, 'corbeille');
   verifierVrai('la corbeille dit ce qu’elle fait',
     /Ce que vous supprimez arrive ici/.test(t.texte('#s-recup')) &&
     /restaurer pendant 30 jours/.test(t.texte('#s-recup')));
@@ -4379,7 +4386,8 @@ scenario('Réglages : on ressort par où l’on est entré', async () => {
   /* Lot 5a : le logo n'est plus un bouton, on revient par la barre ; et
      depuis un module, on entre dans les réglages par le ☰. Lot 5b : le ⚙ de
      l'accueil est parti ; on entre dans les réglages depuis Aujourd'hui sans
-     le ☰ par la ligne « Sauvegarde à faire ». */
+     le ☰ par la ligne « Sauvegarde à faire ». Lot f : cette ligne ouvre
+     l'écran Sauvegarde, sorti des Réglages ; le retour obéit à la même règle. */
   const t = await ouvrir(Object.assign({}, VIDE, { export: Date.now() - 45 * 86400000,
     chantiers: [{ id: 'c1', nom: 'Vaux', statut: 'encours', lignes: [], temps: [], maj: Date.now() }] }));
   await parBarre(t, 'chantiers');
@@ -4387,7 +4395,7 @@ scenario('Réglages : on ressort par où l’on est entré', async () => {
   verifierVrai('on est bien sur l’accueil', t.$('#vue-accueil').classList.contains('actif'));
 
   await appuyerLigne(t, 'sauvegarde');
-  verifierVrai('les réglages s’ouvrent', t.$('#vue-reglages').classList.contains('actif'));
+  verifierVrai('la Sauvegarde s’ouvre', t.$('#vue-sauvegarde').classList.contains('actif'));
   verifierVrai('la flèche nomme Aujourd’hui', /Aujourd’hui/.test(t.texte('#b-retour')));
   t.clic('#b-retour'); await t.pause(350);
   verifierVrai('et le retour ramène à l’accueil',
@@ -5640,55 +5648,6 @@ scenario('Déclarations : l’impôt commence dans la tranche à 11 %, et sa cap
 });
 
 /* --------------------------------------------------------------------- */
-scenario('Déclarations : le versement libératoire, à partir de son année', async () => {
-  /* « Je vais sûrement passer au versement libératoire pour l'an prochain :
-     un simple truc à cocher, basculer du barème progressif au versement
-     libératoire. » Les années d'avant restent au barème : cocher ne réécrit
-     pas les estimations passées. */
-  const an = new Date().getFullYear();
-  const t = await ouvrir(Object.assign({}, VIDE, {
-    module: 'finances', cfg: { impotCapacite: 15000 },
-    chantiers: [{ id: 'c1', statut: 'facture', aDevis: false, proprietaire: 'Client',
-      temps: [], jours: [], maj: Date.now(), numeroFacture: 'F-1', dateFacture: Date.now(),
-      lignes: [{ travail: 'DEGAG', unite: 'ha', quantite: 1, prix: 1000, nature: 'prestation' },
-        { travail: 'F_TUTEUR', unite: 'unite', quantite: 1, prix: 200, nature: 'vente' }] }]
-  }));
-  t.clic('[data-vue="analyses"]'); await t.pause(350);
-  t.clic('[data-ana="declarations"]'); await t.pause(400);
-  const impot = () => t.texte('#decl-impot');
-  verifierVrai('au départ, l’impôt est au barème', /impôt estimé/.test(impot()));
-  verifierVrai('la case existe, décochée', t.$('#decl-vl') && !t.$('#decl-vl').checked);
-
-  /* Cocher vise l'an prochain : l'année en cours ne bouge pas. */
-  t.$('#decl-vl').checked = true;
-  t.$('#decl-vl').dispatchEvent(new t.w.Event('change', { bubbles: true }));
-  await t.pause(400);
-  verifier('cocher vise l’an prochain', an + 1, (t.stock('cfg') || {}).vlDepuis);
-  verifierVrai('et cette année reste au barème', /impôt estimé/.test(impot()));
-
-  /* À partir de cette année : 1 000 € de prestations à 1,7 %, 200 € de ventes
-     à 1 %, sur le brut. */
-  t.choisir('#decl-vl-an', String(an)); await t.pause(400);
-  verifierVrai('cette année passe au versement libératoire', /versement libératoire/.test(impot()));
-  verifierVrai('dix-neuf euros', /^19 €/.test(impot()));
-  const txt = t.texte('#ana-corps');
-  verifierVrai('dont les prestations à 1,7 %', /17 € sur les prestations à 1,7 %/.test(txt));
-  verifierVrai('et les ventes à 1 %', / 2 € sur les ventes à 1 %/.test(txt));
-
-  /* Les taux sont les siens. */
-  t.choisir('#decl-vl-tp', '2'); await t.pause(400);
-  verifierVrai('un taux changé est pris', /20 € sur les prestations à 2 %/.test(t.texte('#ana-corps')));
-  verifier('et retenu', 2, (t.stock('cfg') || {}).vlTauxPresta);
-
-  /* Décocher revient au barème. */
-  t.$('#decl-vl').checked = false;
-  t.$('#decl-vl').dispatchEvent(new t.w.Event('change', { bubbles: true }));
-  await t.pause(400);
-  verifierVrai('décocher revient au barème', /impôt estimé/.test(impot()));
-  verifier('aucune erreur', [], t.erreurs);
-});
-
-/* --------------------------------------------------------------------- */
 scenario('Déclarations : sans capacité saisie, l’écran dit ce qui manque', async () => {
   const t = await ouvrir(Object.assign({}, VIDE, {
     module: 'finances',
@@ -5703,8 +5662,13 @@ scenario('Déclarations : sans capacité saisie, l’écran dit ce qui manque', 
   verifierVrai('et l’écran dit ce qui manque',
     /Indiquez ce qu’il reste dans la tranche/.test(t.texte('#ana-corps')));
   t.choisir('#decl-cap', '15000'); await t.pause(400);
-  verifier('saisie, elle est retenue', 15000, (t.stock('cfg') || {}).impotCapacite);
-  verifierVrai('et l’impôt s’estime', /€/.test(t.texte('#decl-impot')));
+  verifierVrai('tapée ici, elle s’essaie : l’impôt s’estime', /€/.test(t.texte('#decl-impot')) && t.$('[data-declessai="cap"]'));
+  verifier('mais elle n’est pas écrite (lot f)', undefined, (t.stock('cfg') || {}).impotCapacite);
+  /* Elle s'écrit dans Réglages ▸ Financier, où mène le lien. */
+  t.clic('#ana-corps [data-versregl="fin"]'); await t.pause(400);
+  verifier('le lien mène aux Réglages', 'vue-reglages', vueActive(t));
+  t.choisir('#r-cap', '15000'); await t.pause(400);
+  verifier('saisie là, elle est retenue', 15000, (t.stock('cfg') || {}).impotCapacite);
   verifier('aucune erreur', [], t.erreurs);
 });
 
@@ -6317,7 +6281,7 @@ scenario('Journée d’office : « Je n’y étais pas » la retire ; devis pas 
   t.clic('#fj-nonla'); await t.pause(600);
   verifier('le jour est retiré', [], ((t.stock('chantiers') || []).filter(x => x.id === 'c1')[0].jours || []));
   verifier('plus de journée d’office', ['c5 ' + C0.jourCle(j(-1)) + ' 4'], office());
-  t.clic('#s-recuperer'); await t.pause(450);
+  await parMenu(t, 'corbeille');
   verifierVrai('il est dans la Corbeille', /Chantier c1/.test(t.texte('#s-recup')) && /Jour posé/.test(t.texte('#s-recup')));
   t.clic('[data-repecher]'); await t.pause(600);
   verifier('repêché, il compte de nouveau', ['c1 ' + C0.jourCle(j(-3)) + ' 8', 'c5 ' + C0.jourCle(j(-1)) + ' 4'], office());
@@ -6477,7 +6441,7 @@ scenario('Jours en pointillés passés (journée) : ne comptent jamais seuls, «
   await cliquerJour(t, j(-2));
   t.clic('[data-fjpasla="c2"]'); await t.pause(600);
   verifier('« Je n’y étais pas » : le jour posé s’en va', [], (t.stock('chantiers').filter(x => x.id === 'c2')[0].jours || []));
-  t.clic('#s-recuperer'); await t.pause(450);
+  await parMenu(t, 'corbeille');
   verifierVrai('il est dans la Corbeille', /Chantier c2/.test(t.texte('#s-recup')));
   t.clic('[data-repecher]'); await t.pause(600);
   verifier('récupéré, il attend de nouveau', ['c3 ' + k(-4), 'c2 ' + k(-2)], pointilles());
@@ -6586,7 +6550,7 @@ scenario('Fiche du jour r1b : une ligne par chantier, l’appui ouvre Ma journé
   t.clic('#modale [data-fjsupch="c1"]'); await t.pause(600);
   verifier('✕ : toute la journée de ce chantier part', ['j2'], (t.stock('journees') || []).map(x => x.id));
   verifier('plus d’heures ce jour-là sur ce chantier', 0, (A0().chantiers[0].temps || []).length);
-  t.clic('#s-recuperer'); await t.pause(450);
+  await parMenu(t, 'corbeille');
   t.clic('[data-repecher]'); await t.pause(600);
   verifier('récupérée, elle revient entière', ['j2', 'j1'], (t.stock('journees') || []).map(x => x.id));
   verifier('et ses 8 h comptent de nouveau', 8, C0.arr((A0().chantiers[0].temps || []).reduce((s, x) => s + C0.heuresSaisie(x, A0().cfg), 0), 2));
@@ -9412,25 +9376,21 @@ scenario('Cadre : chaque entrée du ☰ ouvre le bon écran, avec son chiffre', 
   t.clic('#modale-x'); await t.pause(150);
 
   const attendus = { stock: 'vue-stock2', achats: 'vue-achats', vehicule: 'vue-carnetv',
-    rendements: 'vue-rendements', cubage: 'vue-fichiers', bois: 'vue-stock', notes: 'vue-notes', reglages: 'vue-reglages' };
+    rendements: 'vue-rendements', cubage: 'vue-fichiers', bois: 'vue-stock', notes: 'vue-notes', reglages: 'vue-reglages',
+    sauvegarde: 'vue-sauvegarde', corbeille: 'vue-corbeille' };
   for (const m of Object.keys(attendus)) {
     await parMenu(t, m);
     verifier('☰ ▸ ' + m + ' ouvre son écran', attendus[m], vueActive(t));
     verifierVrai('☰ ▸ ' + m + ' : la feuille s’est refermée', t.$('#modale').hidden);
     if (m !== 'reglages') verifier('☰ ▸ ' + m + ' : le module est retenu', m, t.stock('module'));
   }
-  /* Sauvegarde et Corbeille ouvrent pour l'instant l'endroit d'avant, en
-     attendant leurs écrans (lot f). */
-  vus.length = 0;
+  /* Lot f : Sauvegarde et Corbeille ont chacune leur écran, plus les Réglages. */
   await parMenu(t, 'sauvegarde');
-  verifier('Sauvegarde ouvre les réglages', 'vue-reglages', vueActive(t));
-  verifierVrai('sur Général, carte Sauvegarde visible', !t.$('#c-sauvegarde').hidden &&
-    t.$('[data-regl="general"]').getAttribute('aria-pressed') === 'true');
-  verifierVrai('et y descend', vus.some(e => e.dataset && e.dataset.sous === 'sauvegarde'));
-  verifierVrai('la corbeille reste fermée', t.$('#s-recup').hidden);
+  verifier('Sauvegarde : titrée', 'Sauvegarde', t.texte('#b-ecran'));
+  verifierVrai('Sauvegarde : plus de carte Sauvegarde dans les Réglages', !t.$('#vue-reglages #c-sauvegarde'));
   await parMenu(t, 'corbeille');
-  verifier('Corbeille ouvre les réglages', 'vue-reglages', vueActive(t));
-  verifierVrai('corbeille dépliée', !t.$('#s-recup').hidden && /Ce que vous supprimez arrive ici/.test(t.texte('#s-recup')));
+  verifier('Corbeille : titrée', 'Corbeille', t.texte('#b-ecran'));
+  verifierVrai('Corbeille : la liste est là, dépliée', /Ce que vous supprimez arrive ici/.test(t.texte('#s-recup')));
   verifier('aucune erreur', [], t.erreurs);
 });
 
@@ -9621,7 +9581,7 @@ const LIGNES_AUJ = [
   { nom: 'sauvegarde à faire', bloc: 'autres', cle: () => 'sauvegarde',
     graines: { export: Date.now() - 45 * 86400000, chantiers: [chA('c1', { statut: 'encours' })] },
     dit: /Sauvegarde à faire.*il y a 1 mois.*1 chantier.*Sauvegarder/,
-    mene: t => vueActive(t) === 'vue-reglages' && !t.$('#c-sauvegarde').hidden,
+    mene: t => vueActive(t) === 'vue-sauvegarde',
     /* Le fichier part par un lien de téléchargement, que jsdom ne sait pas
        suivre : on neutralise le clic sur le lien, pas la sauvegarde. */
     regler: async t => { t.w.HTMLAnchorElement.prototype.click = function () {};
@@ -9898,7 +9858,7 @@ scenario('Cadre : chaque élément de l’accueil et de Mon entreprise a son nou
     'demarrage-entreprise': async () => !t.$('#dem-ent').hidden && /Forêts du Levant/.test(t.texte('#dem-ent')),
     'menu-reglages': async () => menu('reglages', 'vue-reglages'),
     'autres-sauvegarde': async () => !!t.$('#aj-autres [data-ajcle="sauvegarde"]') &&
-      await appuyerLigne(t, 'sauvegarde') && vueActive(t) === 'vue-reglages' && !t.$('#c-sauvegarde').hidden,
+      await appuyerLigne(t, 'sauvegarde') && vueActive(t) === 'vue-sauvegarde',
     /* Le jour posé hier compte d'office : Derniers jours le montre, sa fiche
        propose de le préciser ou de dire qu'on n'y était pas. */
     'office': async () => { const b = t.$('#aj-jours [data-ajouvre="jour:' + C.minuit(JA(-1)) + '"]');
@@ -13210,7 +13170,10 @@ async function jouer(s, mettreDeCote) {
   mesure = { pause: 0, pauses: 0, jsdom: 0, pret: 0, ouvertures: 0 };
   const ok0 = ok, ko0 = ko, debut = performance.now();
   try { await s.fn(); }
-  catch (e) { ko++; console.log('    ✕ le scénario s\'est interrompu : ' + e.message); }  console.log = imprimer;
+  catch (e) { ko++; console.log('    ✕ le scénario s\'est interrompu : ' + e.message); }
+  fenetres.forEach(w => { try { w.close(); } catch (e) { } });
+  fenetres = [];
+  console.log = imprimer;
   return Object.assign({ nom: s.nom, lignes, ok: ok - ok0, ko: ko - ko0,
     duree: performance.now() - debut }, mesure);
 }
@@ -13338,6 +13301,345 @@ function afficherDurees(resultats, mur) {
       ' · ' + r.ouvertures + ' ouverture(s) ' + sec(r.jsdom + r.pret) + ']');
   });
 }
+
+/* ===================================================== lot f (4.98.0)
+   Mes notes (N2, correction, découpe), Sauvegarde et Corbeille en écrans,
+   Réglages rangés, l'impôt dans Réglages ▸ Financier, le versement
+   libératoire retiré, les copies toutes les deux semaines. */
+const noteF = (id, titre, items) => ({ id, titre, couleur: '#1F5FA9', cree: 1, items });
+const itF = (id, texte, fait) => ({ id, texte, fait: !!fait });
+const notesF = t => ((t.stock('cfg') || {}).notes || []);
+/* Le texte des éléments à faire (hors du pli), puis de ceux du pli. */
+const aFaireF = t => t.$$('#aj-notes .note-c > .note-i .note-texte').map(e => e.textContent);
+const pliF = t => t.$('#aj-notes details.note-faits');
+const editerF = async (t, id) => { t.clic('[data-nt-edit="' + id + '"]'); await t.pause(200); return t.$('#nt-edit'); };
+const toucheF = async (t, el, key) => {
+  el.dispatchEvent(new t.w.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  await t.pause(250);
+};
+
+scenario('Mes notes (lot f) : les faits se replient sous « N faits », et le pli se garde', async () => {
+  const t = await ouvrir(Object.assign({}, VIDE, { cfg: { notes: [noteF('n1', 'Courses', [
+    itF('a', 'Coupe du haut'), itF('b', 'Plantation', true), itF('c', 'Rappeler', true)])] } }));
+  await parMenu(t, 'notes');
+  verifier('seul l’élément à faire est hors du pli', ['Coupe du haut'], aFaireF(t));
+  verifierVrai('les deux faits sont dans un pli, replié', pliF(t) && !pliF(t).open &&
+    pliF(t).querySelectorAll('.note-i.fait').length === 2);
+  verifier('le pli dit combien', '2 faits', t.texte('#aj-notes details.note-faits summary'));
+  verifierVrai('le compte « à faire » ne change pas', /1 à faire/.test(t.texte('#aj-notes .aj-sous')));
+  /* Décocher remet l'élément parmi les à faire, à sa place d'origine. */
+  const b = t.$('[data-nt-coche="b"]');
+  b.checked = false; b.dispatchEvent(new t.w.Event('change', { bubbles: true })); await t.pause(250);
+  verifier('décoché, il reprend sa place', ['Coupe du haut', 'Plantation'], aFaireF(t));
+  verifier('le pli compte un fait', '1 fait', t.texte('#aj-notes details.note-faits summary'));
+  /* Déplié, il le reste tant que l'application est ouverte. */
+  pliF(t).open = true; pliF(t).dispatchEvent(new t.w.Event('toggle')); await t.pause(100);
+  await parBarre(t, 'aujourdhui');
+  await parMenu(t, 'notes');
+  verifierVrai('revenu, le pli est toujours déplié', pliF(t) && pliF(t).open);
+  const c = t.$('[data-nt-coche="a"]');
+  c.checked = true; c.dispatchEvent(new t.w.Event('change', { bubbles: true })); await t.pause(250);
+  verifierVrai('et le reste après un geste', pliF(t).open && /2 faits/.test(t.texte('#aj-notes details.note-faits summary')));
+  verifier('aucune erreur', [], t.erreurs);
+});
+
+scenario('Mes notes (lot f) : un appui corrige un élément sur place', async () => {
+  const t = await ouvrir(Object.assign({}, VIDE, { cfg: { notes: [noteF('n1', 'Courses', [
+    itF('a', 'Coupe du haut'), itF('b', 'Plantation')])] } }));
+  await parMenu(t, 'notes');
+  const texte = id => notesF(t)[0].items.filter(x => x.id === id)[0].texte;
+  let f = await editerF(t, 'a');
+  verifierVrai('un appui ouvre un champ, en main', f && t.d.activeElement === f);
+  verifier('qui porte le texte', 'Coupe du haut', f.value);
+  /* Taper ne refait pas la note : le champ garde la main. */
+  f.value = 'Coupe du bas'; f.dispatchEvent(new t.w.Event('input', { bubbles: true })); await t.pause(150);
+  verifierVrai('taper ne redessine rien', t.$('#nt-edit') === f && t.d.activeElement === f);
+  await toucheF(t, f, 'Enter');
+  verifier('Entrée enregistre', 'Coupe du bas', texte('a'));
+  verifierVrai('et ferme le champ', !t.$('#nt-edit'));
+  f = await editerF(t, 'a'); f.value = 'Rien du tout';
+  await toucheF(t, f, 'Escape');
+  verifier('Échap annule', 'Coupe du bas', texte('a'));
+  verifierVrai('et ferme le champ aussi', !t.$('#nt-edit') && /Coupe du bas/.test(t.texte('#aj-notes')));
+  f = await editerF(t, 'a'); f.value = '   ';
+  await toucheF(t, f, 'Enter');
+  verifier('vidé, on garde l’ancien texte', 'Coupe du bas', texte('a'));
+  f = await editerF(t, 'a'); f.value = 'Coupe finale';
+  f.dispatchEvent(new t.w.FocusEvent('focusout', { bubbles: true })); await t.pause(250);
+  verifier('la sortie du champ enregistre', 'Coupe finale', texte('a'));
+  /* Un autre geste pendant la correction l'enregistre d'abord. */
+  f = await editerF(t, 'a'); f.value = 'Coupe X';
+  const cb = t.$('[data-nt-coche="b"]');
+  cb.checked = true; cb.dispatchEvent(new t.w.Event('change', { bubbles: true })); await t.pause(250);
+  verifier('cocher ailleurs : la correction d’abord, puis la case', ['Coupe X', true],
+    [texte('a'), notesF(t)[0].items[1].fait]);
+  /* Quitter l'écran pendant une correction l'enregistre. */
+  f = await editerF(t, 'a'); f.value = 'Coupe Y';
+  await parBarre(t, 'aujourdhui');
+  verifier('quitter l’écran enregistre', 'Coupe Y', texte('a'));
+  await parMenu(t, 'notes');
+  const n = notesF(t);
+  verifier('rien d’autre n’a bougé', ['Coupe Y', 'Plantation'], n[0].items.map(x => x.texte));
+  verifier('aucune erreur', [], t.erreurs);
+});
+
+scenario('Mes notes (lot f) : un élément de plusieurs lignes se corrige dans une zone de texte', async () => {
+  const t = await ouvrir(Object.assign({}, VIDE, { cfg: { notes: [noteF('n1', 'Courses', [itF('a', 'un\ndeux')])] } }));
+  await parMenu(t, 'notes');
+  const f = await editerF(t, 'a');
+  verifier('une zone de plusieurs lignes', 'TEXTAREA', f && f.tagName);
+  await toucheF(t, f, 'Enter');
+  verifierVrai('Entrée n’y enregistre pas, elle va à la ligne', t.$('#nt-edit') === f);
+  f.value = 'un\ndeux\ntrois';
+  f.dispatchEvent(new t.w.FocusEvent('focusout', { bubbles: true })); await t.pause(250);
+  verifier('la sortie enregistre les trois lignes', 'un\ndeux\ntrois', notesF(t)[0].items[0].texte);
+  verifier('aucune erreur', [], t.erreurs);
+});
+
+scenario('Mes notes (lot f) : « N lignes : en faire N éléments » découpe à sa place', async () => {
+  const t = await ouvrir(Object.assign({}, VIDE, { cfg: { notes: [
+    noteF('n1', 'Courses', [itF('x1', 'Avant'), itF('x2', 'a\n\n b \nc'), itF('x3', 'Après'), itF('x4', 'f1\nf2', true)]),
+    /* Une note d'avant la 4.85 : un texte seul. */
+    { id: 'n2', titre: 'Ancienne', texte: 'Coupe du haut\nPlantation', couleur: '#B4231F', cree: 2 }] } }));
+  await parMenu(t, 'notes');
+  const boutons = () => t.$$('[data-nt-decoupe]').map(b => b.dataset.ntDecoupe);
+  verifier('le bouton sur l’élément de plusieurs lignes, pas sur un coché ni une ligne seule',
+    ['x2'], boutons().filter(x => /^x/.test(x)));
+  verifier('il dit ce qu’il fera', '3 lignes : en faire 3 éléments', t.texte('[data-nt-decoupe="x2"]'));
+  t.clic('[data-nt-decoupe="x2"]'); await t.pause(300);
+  const n1 = notesF(t)[0];
+  verifier('découpé à sa place, dans l’ordre, lignes vides écartées',
+    ['Avant', 'a', 'b', 'c', 'Après', 'f1\nf2'], n1.items.map(x => x.texte));
+  verifier('les nouveaux ne sont pas cochés', [false, false, false], n1.items.slice(1, 4).map(x => x.fait));
+  verifierVrai('l’original est remplacé, pas gardé', !n1.items.some(x => x.id === 'x2'));
+  verifierVrai('plus de bouton sur cette note', !t.$('[data-note-id="n1"] [data-nt-decoupe]'));
+  /* L'ancienne note relue : un élément de deux lignes, qui se découpe. */
+  const n2 = notesF(t)[1];
+  verifier('l’ancienne note est devenue un élément', 1, n2.items.length);
+  const b2 = t.$('[data-note-id="n2"] [data-nt-decoupe]');
+  verifier('qui propose la découpe', '2 lignes : en faire 2 éléments', b2 && b2.textContent);
+  b2.click(); await t.pause(300);
+  verifier('découpée', ['Coupe du haut', 'Plantation'], notesF(t)[1].items.map(x => x.texte));
+  verifier('aucune erreur', [], t.erreurs);
+});
+
+scenario('Sauvegarde (lot f) : un écran à elle, le ☰ et Aujourd’hui y mènent', async () => {
+  const t = await ouvrir(Object.assign({}, VIDE, { export: Date.now() - 31 * 86400000,
+    chantiers: [{ id: 'c1', nom: 'Vaux', statut: 'encours', lignes: [], temps: [], maj: Date.now() }] }));
+  verifierVrai('la ligne d’Aujourd’hui mène à l’écran', await appuyerLigne(t, 'sauvegarde') && vueActive(t) === 'vue-sauvegarde');
+  verifier('titré', 'Sauvegarde', t.texte('#b-ecran'));
+  verifierVrai('à 31 jours, l’état est en rouge', t.$('#s-etat .sv-vieux') && /il y a 1 mois/.test(t.texte('#s-etat')));
+  verifierVrai('il dit ce que le fichier emportera', /emportera 1 chantier/.test(t.texte('#s-etat')));
+  verifierVrai('le retour ramène à Aujourd’hui', /Aujourd’hui/.test(t.$('#b-retour').getAttribute('aria-label')));
+  t.clic('#b-retour'); await t.pause(300);
+  verifier('et il y ramène', 'vue-accueil', vueActive(t));
+  await parMenu(t, 'sauvegarde');
+  verifierVrai('par le ☰, le retour ramène au ☰', /Le reste de Sylve/.test(t.$('#b-retour').getAttribute('aria-label')));
+  verifierVrai('Tout sauvegarder, en gros', /Tout sauvegarder/.test(t.texte('#s-tout')) && t.$('#s-tout').classList.contains('sv-large'));
+  /* Restaurer : le même parcours qu'avant, qui demande un fichier. */
+  let champ = null; const vrai = t.d.createElement.bind(t.d);
+  t.d.createElement = tag => { const el = vrai(tag); if (String(tag).toLowerCase() === 'input') champ = el; return el; };
+  t.clic('#s-restaurer');
+  t.d.createElement = vrai;
+  verifierVrai('Restaurer demande un fichier', champ && champ.type === 'file');
+  /* La corbeille, d'une ligne. */
+  verifierVrai('la ligne Corbeille dit qu’elle est vide', /vide · ce que vous supprimez y reste 30 jours/.test(t.texte('#s-vers-corbeille')));
+  t.clic('#s-vers-corbeille'); await t.pause(400);
+  verifier('elle ouvre la Corbeille', 'vue-corbeille', vueActive(t));
+  verifierVrai('dont le retour ramène à la Sauvegarde', /Sauvegarde/.test(t.$('#b-retour').getAttribute('aria-label')));
+  t.clic('#b-retour'); await t.pause(300);
+  verifier('et il y ramène', 'vue-sauvegarde', vueActive(t));
+  /* Tout sauvegarder : la copie part, l'état et Aujourd'hui suivent. */
+  t.w.HTMLAnchorElement.prototype.click = function () {};
+  t.clic('#s-tout'); await t.pause(600);
+  verifierVrai('la date de sauvegarde est notée', Date.now() - (t.stock('export') || 0) < 60000);
+  verifierVrai('l’état n’est plus rouge', !t.$('#s-etat .sv-vieux') && /aujourd’hui/.test(t.texte('#s-etat')));
+  await parBarre(t, 'aujourdhui');
+  verifierVrai('la ligne d’Aujourd’hui est tombée', !ligneAuj(t, 'sauvegarde'));
+  /* Un ancien chemin vers la zone des Réglages mène à l'écran. */
+  const lien = t.d.createElement('button'); lien.dataset.versregl = 'sauvegarde'; t.d.body.appendChild(lien);
+  lien.click(); await t.pause(300);
+  verifier('allerReglages(« sauvegarde ») ouvre l’écran', 'vue-sauvegarde', vueActive(t));
+  verifier('aucune erreur', [], t.erreurs);
+});
+
+scenario('Sauvegarde (lot f) : à 30 jours, pas encore en rouge', async () => {
+  const t = await ouvrir(Object.assign({}, VIDE, { export: Date.now() - 30 * 86400000 + 3600000,
+    chantiers: [{ id: 'c1', nom: 'Vaux', statut: 'encours', lignes: [], temps: [], maj: Date.now() }] }));
+  await parMenu(t, 'sauvegarde');
+  verifierVrai('l’état n’est pas rouge', t.texte('#s-etat') && !t.$('#s-etat .sv-vieux'));
+  verifier('aucune erreur', [], t.erreurs);
+});
+
+scenario('Corbeille (lot f) : un écran à elle ; la Sauvegarde en donne le compte', async () => {
+  const t = await ouvrir(Object.assign({}, VIDE, { cfg: { notes: [noteF('n1', 'À jeter', [itF('a', 'un')])] } }));
+  t.w.confirm = () => true;
+  await parMenu(t, 'notes');
+  t.clic('[data-notesup="n1"]'); await t.pause(450);
+  await parMenu(t, 'sauvegarde'); await t.pause(200);
+  verifierVrai('la ligne Corbeille compte un élément', /1 élément · ce que vous supprimez/.test(t.texte('#s-vers-corbeille')));
+  await parMenu(t, 'corbeille');
+  verifierVrai('la note est dans la Corbeille', /À jeter/.test(t.texte('#s-recup')));
+  verifierVrai('la Corbeille ne montre pas les copies automatiques', !t.$('#vue-corbeille [data-instantane]'));
+  t.clic('[data-jeterdef]'); await t.pause(450);
+  verifierVrai('supprimée pour de bon', /Corbeille vide/.test(t.texte('#s-recup')));
+  await parMenu(t, 'sauvegarde'); await t.pause(200);
+  verifierVrai('le compte suit', /vide · ce que vous supprimez/.test(t.texte('#s-vers-corbeille')));
+  verifier('aucune erreur', [], t.erreurs);
+});
+
+const snapF = (jours, chantiers) => ({ ['snap.' + jourISO(Date.now() - jours * 86400000)]:
+  { format: 'bordcub-sauvegarde-1', version: 9, bordereaux: [], chantiers: chantiers || [] } });
+const copiesF = t => Object.keys(t.w.localStorage).filter(k => k.indexOf('bordcub.snap.') === 0).sort();
+scenario('Copies automatiques (lot f) : toutes les deux semaines, plus chaque jour', async () => {
+  const ch = [{ id: 'c1', nom: 'Vaux', statut: 'encours', lignes: [], temps: [], maj: Date.now() }];
+  let t = await ouvrir(Object.assign({}, VIDE, { chantiers: ch }, snapF(13)));
+  await t.pause(300);
+  verifier('une copie de 13 jours : pas de nouvelle', ['bordcub.snap.' + jourISO(Date.now() - 13 * 86400000)], copiesF(t));
+  t = await ouvrir(Object.assign({}, VIDE, { chantiers: ch }, snapF(14)));
+  await t.pause(300);
+  verifier('une copie de 14 jours : une nouvelle, du jour',
+    ['bordcub.snap.' + jourISO(Date.now() - 14 * 86400000), 'bordcub.snap.' + jourISO(Date.now())], copiesF(t));
+  t = await ouvrir(Object.assign({}, VIDE, { chantiers: ch }));
+  await t.pause(300);
+  verifier('aucune copie : une copie', ['bordcub.snap.' + jourISO(Date.now())], copiesF(t));
+  const B = t.w.BCB;
+  verifier('la règle, seule : 13 jours non, 14 oui, rien oui', [false, true, true],
+    [B.copieDue(['bordcub.snap.' + jourISO(Date.now() - 13 * 86400000)], Date.now()),
+      B.copieDue(['bordcub.snap.' + jourISO(Date.now() - 14 * 86400000), 'bordcub.autre'], Date.now()),
+      B.copieDue(['bordcub.chantiers'], Date.now())]);
+  verifier('aucune erreur', [], t.erreurs);
+});
+
+scenario('Copies automatiques (lot f) : dans l’écran Sauvegarde, et elles se restaurent', async () => {
+  const t = await ouvrir(Object.assign({}, VIDE,
+    { chantiers: [{ id: 'c1', nom: 'Vaux', statut: 'encours', lignes: [], temps: [], maj: Date.now() }] },
+    snapF(20, [{ id: 'c9', nom: 'Gardé dans la copie', statut: 'devis', lignes: [], temps: [], maj: 1 }])));
+  await t.pause(300);
+  await parMenu(t, 'sauvegarde'); await t.pause(200);
+  verifier('le pli les compte', 'Copies automatiques (2)', t.texte('#s-copies-titre'));
+  verifierVrai('replié au départ', !t.$('#s-copies').open);
+  verifier('deux copies, chacune avec Restaurer', 2, t.$$('#s-copies-liste [data-instantane]').length);
+  verifierVrai('avec la place occupée', /Stockage/.test(t.texte('#s-copies-liste')));
+  t.$('#s-copies').open = true; t.$('#s-copies').dispatchEvent(new t.w.Event('toggle')); await t.pause(100);
+  await parBarre(t, 'aujourdhui');
+  await parMenu(t, 'sauvegarde');
+  verifierVrai('déplié, il le reste', t.$('#s-copies').open);
+  t.w.confirm = () => true;
+  const vieille = t.$$('#s-copies-liste [data-instantane]').filter(b => b.dataset.instantane.indexOf(jourISO(Date.now() - 20 * 86400000)) > 0)[0];
+  vieille.click(); await t.pause(700);
+  verifierVrai('la copie restaurée rend son chantier', (t.stock('chantiers') || []).some(c => c.nom === 'Gardé dans la copie'));
+  verifier('aucune erreur', [], t.erreurs);
+});
+
+scenario('Réglages (lot f) : Mon entreprise dans Entreprise, la remise à zéro dans Cubage, plus de Sauvegarde', async () => {
+  const t = await ouvrir(Object.assign({}, VIDE));
+  await parMenu(t, 'reglages');
+  const vu = s => t.$(s) && !t.$(s).hidden;
+  t.clic('[data-regl="general"]'); await t.pause(200);
+  verifierVrai('Général : L’application, Ce qui a changé', vu('#c-appli') && vu('#c-notes-maj'));
+  verifierVrai('Général : ni Mon entreprise, ni la remise à zéro, ni la Sauvegarde',
+    !vu('#c-marque') && !vu('#c-reset-cubage') && !t.$('#vue-reglages #c-sauvegarde'));
+  t.clic('[data-regl="ent"]'); await t.pause(200);
+  verifierVrai('Entreprise : Mon entreprise, en tête', vu('#c-marque') &&
+    t.$$('#regl-corps > [data-sec="ent"]').filter(e => !e.hidden)[0] === t.$('#regl-corps p[data-sous="marque"]'));
+  t.saisir('#r-ent-nom', 'Forêts du Levant'); t.choisir('#r-ent-nom', 'Forêts du Levant'); await t.pause(250);
+  verifier('le nom s’écrit comme avant', 'Forêts du Levant', (t.stock('cfg') || {}).nomEntreprise);
+  t.clic('[data-regl="cubage"]'); await t.pause(200);
+  verifierVrai('Cubage : la remise à zéro', vu('#c-reset-cubage') && vu('#r-reset-cfg'));
+  t.w.confirm = () => true;
+  t.clic('#r-reset-cfg'); await t.pause(300);
+  verifier('elle rétablit comme avant, sans erreur', [], t.erreurs);
+});
+
+scenario('Versement libératoire (lot f) : retiré ; ses valeurs restent en base, sans être lues', async () => {
+  /* « Il n'existe qu'à l'URSSAF, pas à la MSA… tu supprimes tout. » (10/12) */
+  const an = new Date().getFullYear();
+  const t = await ouvrir(Object.assign({}, VIDE, {
+    module: 'finances', cfg: { impotCapacite: 15000, vlDepuis: an, vlTauxPresta: 1.7, vlTauxVente: 1 },
+    chantiers: [{ id: 'c1', statut: 'facture', aDevis: false, proprietaire: 'Client',
+      temps: [], jours: [], maj: Date.now(), numeroFacture: 'F-1', dateFacture: Date.now(),
+      lignes: [{ travail: 'DEGAG', unite: 'ha', quantite: 1, prix: 1000, nature: 'prestation' },
+        { travail: 'F_TUTEUR', unite: 'unite', quantite: 1, prix: 200, nature: 'vente' }] }]
+  }));
+  t.clic('[data-vue="analyses"]'); await t.pause(350);
+  t.clic('[data-ana="declarations"]'); await t.pause(400);
+  verifierVrai('plus de case', !t.$('#decl-vl') && !t.$('#decl-vl-an'));
+  verifierVrai('plus le mot, nulle part dans Année', !/libératoire/i.test(t.texte('#ana-corps')));
+  /* 1 000 € de prestation abattus de 50 %, 200 € de vente de 71 % : 558 € à 11 %. */
+  verifierVrai('l’impôt est au barème, même l’année « cochée »', /^61,38 €/.test(t.texte('#decl-impot').replace(/[\u00A0\u202F]/g, ' ')) &&
+    /impôt estimé/.test(t.texte('#decl-impot')));
+  verifierVrai('la logique n’existe plus', t.w.BCF.vlApplicable === undefined && t.w.BCF.versementLiberatoire === undefined);
+  await parMenu(t, 'reglages');
+  t.choisir('#r-cot', '22'); await t.pause(300);
+  verifier('ses valeurs restent dans la configuration', [an, 1.7, 1],
+    ['vlDepuis', 'vlTauxPresta', 'vlTauxVente'].map(k => t.stock('cfg')[k]));
+  const B = t.w.BCB;
+  const s = B.lireSauvegarde(JSON.parse(JSON.stringify(B.construireSauvegarde(t.stock('cfg'), [], [], [{ id: 'c1', nom: 'x' }]))));
+  verifier('et dans une sauvegarde, qui se relit', an, s && s.config && s.config.vlDepuis);
+  verifier('aucune erreur', [], t.erreurs);
+});
+
+scenario('Réglages ▸ Financier (lot f) : les tranches et la base de l’impôt s’y écrivent, chaque case la sienne', async () => {
+  const t = await ouvrir(Object.assign({}, VIDE, { module: 'finances',
+    cfg: { tauxCotisations: 25, impotCapacite: 10000, impotTaux1: 11, impotTaux2: 30, baseImpot: 'brut' },
+    chantiers: [{ id: 'c1', statut: 'facture', aDevis: false, proprietaire: 'Client',
+      temps: [], jours: [], maj: Date.now(), numeroFacture: 'F-1', dateFacture: Date.now(),
+      lignes: [{ travail: 'DEGAG', unite: 'ha', quantite: 1, prix: 1000, nature: 'prestation' }] }] }));
+  await parMenu(t, 'reglages');
+  verifier('les cases partent des réglages', ['10000', '11', '30', 'brut'],
+    ['#r-cap', '#r-t1', '#r-t2', '#r-baseimp'].map(s => String(t.$(s).value)));
+  t.w.BCUI._etat().cfg.impotTaux1 = 12;
+  t.choisir('#r-t2', '31'); await t.pause(300);
+  verifier('changer le taux d’au-delà ne réécrit pas celui de la tranche', [12, 31],
+    [t.stock('cfg').impotTaux1, t.stock('cfg').impotTaux2]);
+  t.choisir('#r-baseimp', 'abattu'); await t.pause(300);
+  verifier('la base de l’impôt s’écrit seule', ['abattu', undefined], [t.stock('cfg').baseImpot, t.stock('cfg').baseCotisations]);
+  t.choisir('#r-cap', '9000'); await t.pause(300);
+  verifier('la capacité s’écrit', 9000, t.stock('cfg').impotCapacite);
+  /* Déclarations la montre aussitôt, sans ligne d'essai. */
+  await parBarre(t, 'argent');
+  t.clic('[data-vue="analyses"]'); await t.pause(300);
+  t.clic('[data-ana="declarations"]'); await t.pause(300);
+  verifier('Déclarations la montre', ['9000', '12', '31'], ['#decl-cap', '#decl-t1', '#decl-t2'].map(s => t.$(s).value));
+  verifierVrai('sans ligne d’essai', !t.$('[data-declessai]'));
+  /* Le simulateur d'Année prend la base de l'impôt des réglages. */
+  const sim = t.w.BCF.simulation(t.stock('chantiers'), t.w.BCF.bornes('annee', new Date().getFullYear(), 0),
+    Object.assign({}, t.stock('cfg'), { tauxImpot: 10 }));
+  verifier('l’impôt du simulateur part de la base choisie (après abattement : 500 €)', 50, sim.impot);
+  /* Une sauvegarde restaurée qui change une tranche se voit à la réouverture. */
+  t.w.BCUI._etat().cfg.impotTaux2 = 33;
+  await parMenu(t, 'reglages');
+  verifier('rouvert, Financier montre la valeur du moment', '33', String(t.$('#r-t2').value));
+  t.choisir('#r-cap', ''); await t.pause(300);
+  verifier('effacée, la capacité n’existe plus', null, t.stock('cfg').impotCapacite);
+  verifier('aucune erreur', [], t.erreurs);
+});
+
+scenario('Déclarations (lot f) : les tranches s’y essaient, elles ne s’y écrivent plus', async () => {
+  const t = await ouvrir(Object.assign({}, VIDE, {
+    module: 'finances', cfg: { impotCapacite: 15000 },
+    chantiers: [{ id: 'c1', statut: 'facture', aDevis: false, proprietaire: 'Client',
+      temps: [], jours: [], maj: Date.now(), numeroFacture: 'F-1', dateFacture: Date.now(),
+      lignes: [{ travail: 'DEGAG', unite: 'ha', quantite: 1, prix: 1000, nature: 'prestation' }] }]
+  }));
+  t.clic('[data-vue="analyses"]'); await t.pause(350);
+  t.clic('[data-ana="declarations"]'); await t.pause(400);
+  t.choisir('#decl-cap', '200'); await t.pause(400);
+  verifier('la capacité tapée n’est pas écrite', 15000, t.stock('cfg').impotCapacite);
+  verifierVrai('une ligne d’essai le dit', /Essai : 200 €.*vos réglages : 15 000 €/.test(
+    t.texte('[data-declessai="cap"]').replace(/[  ]/g, ' ')));
+  /* 500 € après abattement : 200 € à 11 %, 300 € à 30 %. */
+  verifierVrai('l’impôt se calcule avec l’essai', /^112 €/.test(t.texte('#decl-impot').replace(/[\u00A0\u202F]/g, ' ')));
+  t.choisir('#decl-t2', '41'); await t.pause(400);
+  verifier('le taux d’au-delà non plus', undefined, t.stock('cfg').impotTaux2);
+  verifier('deux lignes d’essai', ['cap', 't2'], t.$$('[data-declessai]').map(e => e.dataset.declessai));
+  t.clic('[data-ana="ensemble"]'); await t.pause(200);
+  t.clic('[data-ana="declarations"]'); await t.pause(200);
+  verifier('quitter l’onglet efface l’essai', ['15000', null], [t.$('#decl-cap').value, t.$('[data-declessai]')]);
+  verifier('aucune erreur', [], t.erreurs);
+});
+
 
 (async () => {
   const inconnues = DRAPEAUX.filter(a => OPTIONS_CONNUES.indexOf(a) < 0 && !/^--processus=\d+$/.test(a) &&

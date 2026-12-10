@@ -609,26 +609,9 @@ function impotEstime(base, cfg) {
     total: arr(b1 * t1 / 100 + b2 * t2 / 100, 2) };
 }
 
-/* Le versement libératoire : l'impôt payé avec les cotisations, en
-   pourcentage du chiffre d'affaires BRUT — ni abattement, ni tranche. « Je
-   vais sûrement passer au versement libératoire pour l'an prochain. » Les
-   taux sont les siens, modifiables : 1 % sur les ventes et 1,7 % sur les
-   prestations à ce jour. Le débours reste dehors, comme partout.
-
-   Il vaut à partir d'une année : les années d'avant restent au barème, sinon
-   cocher la case réécrirait les estimations passées. */
-function vlApplicable(cfg, annee) {
-  var d = cfg && cfg.vlDepuis;
-  return d != null && d !== '' && nb(annee) >= nb(d);
-}
-function versementLiberatoire(ca, cfg) {
-  var c = cfg || {};
-  var tv = c.vlTauxVente != null ? nb(c.vlTauxVente) : 1;
-  var tp = c.vlTauxPresta != null ? nb(c.vlTauxPresta) : 1.7;
-  var v = arr(nb(ca && ca.vente) * tv / 100, 2);
-  var p = arr(nb(ca && ca.prestation) * tp / 100, 2);
-  return { tauxVente: tv, tauxPresta: tp, vente: v, prestation: p, total: arr(v + p, 2) };
-}
+/* Le versement libératoire (4.83) est parti le 10/12 : il n'existe qu'au
+   régime de l'URSSAF, pas à la MSA. Ses valeurs restent dans la
+   configuration et les sauvegardes, sans être lues. */
 
 /* Taux de réussite des devis : combien de propositions se transforment.
    Qui a un devis se lit sur la fiche depuis la 4.36 ; la règle vit dans le
@@ -670,7 +653,6 @@ var M = {
   parPrestation: parPrestation, parFamille: parFamille,
   parCategorie: parCategorie, parFournisseur: parFournisseur,
   simulation: simulation, impotEstime: impotEstime,
-  vlApplicable: vlApplicable, versementLiberatoire: versementLiberatoire,
   PERIODICITES: PERIODICITES, parAn: parAn, nomPeriodicite: nomPeriodicite,
   coutAnnuel: coutAnnuel, totalChargesAnnuel: totalChargesAnnuel,
   echeances: echeances, chargesDues: chargesDues,

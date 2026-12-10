@@ -552,6 +552,52 @@ details.semaine summary span:first-child{flex:1}
 .note-ajout{width:100%;margin-top:6px;font:inherit;font-size:16px;padding:9px 10px;
   border:1px dashed var(--trait-fort);border-radius:9px;background:var(--papier);color:inherit}
 .note-ajout:focus{outline:2px solid var(--accent);border-style:solid;background:var(--carte)}
+/* Lot f : un appui sur le texte le corrige ; les cochés se replient sous
+   « N faits » ; un élément de plusieurs lignes se découpe d'un bouton. */
+.note-i{flex-wrap:wrap}
+button.note-texte{background:none;border:0;padding:0;margin:0;font:inherit;font-size:14.5px;
+  color:inherit;text-align:left;cursor:text;min-height:22px}
+.note-edit{flex:1;min-width:0;font:inherit;font-size:16px;padding:6px 8px;border:1px solid var(--accent);
+  border-radius:8px;background:var(--carte);color:inherit;outline:none;resize:vertical}
+.note-i input.note-edit,.note-i textarea.note-edit{flex:1;width:auto;height:auto;margin:0;accent-color:auto}
+.note-br{flex-basis:100%;height:0}
+.note-decoupe{flex:0 1 auto;margin:0 0 0 29px;max-width:calc(100% - 29px);width:auto;font:inherit;font-size:12.5px;font-weight:650;color:var(--tiede);
+  background:var(--tiede-fond);border:1px solid var(--tiede-trait);border-radius:99px;padding:4px 10px;
+  text-align:left;cursor:pointer}
+.note-faits{border-top:1px solid var(--trait)}
+.note-faits>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:4px;
+  font-size:12.5px;font-weight:600;color:var(--gris);padding:8px 0 4px}
+.note-faits>summary::-webkit-details-marker{display:none}
+.note-faits>summary .pic{width:14px;height:14px;transition:transform .15s}
+.note-faits[open]>summary .pic{transform:rotate(90deg)}
+.note-faits .note-i:first-of-type{border-top:0}
+
+/* --------------------------------------------- sauvegarde, corbeille --- */
+/* Lot f : deux écrans du ☰, sortis des Réglages (maquette tour 2). */
+.sv-etat{margin:0 0 12px;display:grid;gap:4px;font-size:14px}
+.sv-etat small{font-size:12.5px;color:var(--doux)}
+.sv-etat b.sv-vieux{color:var(--alerte)}
+.sv-large{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;
+  padding:14px 16px;font-size:16px}
+.sv-large .pic{width:20px;height:20px}
+.sv-zone{background:var(--carte);border:1px solid var(--trait);border-radius:12px;overflow:hidden;
+  margin-bottom:12px}
+.sv-zone button{display:flex;align-items:center;gap:12px;width:100%;padding:11px 14px;text-align:left;
+  border:0;border-top:1px solid var(--trait);background:none;font:inherit;color:inherit;cursor:pointer}
+.sv-zone button:first-child{border-top:0}
+.sv-txt{flex:1;min-width:0;display:grid;gap:2px}
+.sv-txt b{font-size:15px}
+.sv-txt small{font-size:12px;color:var(--doux)}
+.sv-ic .pic{width:20px;height:20px;color:var(--vert-marque)}
+.sv-ch .pic{width:16px;height:16px;color:var(--gris)}
+.sv-pli{background:var(--carte);border:1px solid var(--trait);border-radius:12px;padding:0 14px}
+.sv-pli>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;
+  padding:12px 0;font-weight:600;font-size:14px}
+.sv-pli>summary::-webkit-details-marker{display:none}
+.sv-pli>summary span:first-child{flex:1}
+.sv-pli>summary .pic{transition:transform .15s}
+.sv-pli[open]>summary .pic{transform:rotate(90deg)}
+.sv-pli[open]{padding-bottom:12px}
 .kpi small{font-size:11px;color:var(--doux)}
 
 /* ------------------------------------------------------ aujourd'hui --- */

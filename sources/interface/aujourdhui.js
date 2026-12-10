@@ -473,7 +473,7 @@ function oterBulleAuj() {
 var OUVRIR_AUJ = {
   fiche: function (id) { ouvrirChantier(id); },
   jour: function (ts) { ouvrirFicheJour(Number(ts)); },
-  sauvegarde: function () { allerReglages('sauvegarde'); },
+  sauvegarde: function () { allerModule('sauvegarde'); },
   stock: function () { allerModule('stock'); },
   vehicule: function () { allerModule('vehicule', 'echeancesv'); },
   charges: function () { allerModule('finances', 'charges'); },
@@ -526,21 +526,50 @@ function notes() {
 function noteParId(id) {
   return notes().filter(function (x) { return x.id === id; })[0] || null;
 }
-/* Les éléments cochés descendent en bas ; l'ordre de saisie est gardé dans la
+/* Les éléments à faire restent dans l'ordre de saisie ; les cochés se
+   replient en bas sous « N faits » (N2, lot f). L'ordre est gardé dans la
    base, de sorte qu'en décochant un élément il reprend sa place. */
-function itemsAffiches(n) {
-  var a = n.items || [];
-  return a.filter(function (x) { return !x.fait; }).concat(a.filter(function (x) { return x.fait; }));
+function itemsAFaire(n) { return (n.items || []).filter(function (x) { return !x.fait; }); }
+function itemsFaits(n) { return (n.items || []).filter(function (x) { return x.fait; }); }
+/* Les lignes non vides d'un élément : une ancienne note d'avant la 4.85 en
+   porte plusieurs dans un seul élément (remontée du lot 1). */
+function lignesItem(it) {
+  return String(it.texte || '').split('\n').map(function (x) { return x.trim(); })
+    .filter(function (x) { return x; });
+}
+function htmlItemNote(n, it) {
+  var ed = A.noteEdit && A.noteEdit.n === n.id && A.noteEdit.i === it.id;
+  var lignes = lignesItem(it);
+  var texte = !ed
+    ? '<button type="button" class="note-texte" data-nt-edit="' + esc(it.id) + '" title="Corriger">' +
+      esc(it.texte) + '</button>'
+    : String(it.texte || '').indexOf('\n') >= 0
+      ? '<textarea class="note-edit" id="nt-edit" rows="' + Math.max(2, String(it.texte).split('\n').length) +
+        '" aria-label="Corriger l’élément">' + esc(it.texte) + '</textarea>'
+      : '<input type="text" class="note-edit" id="nt-edit" autocomplete="off" enterkeyhint="done" ' +
+        'aria-label="Corriger l’élément" value="' + esc(it.texte) + '">';
+  return '<div class="note-i' + (it.fait ? ' fait' : '') + '" data-item-id="' + esc(it.id) + '">' +
+    '<input type="checkbox" data-nt-coche="' + esc(it.id) + '"' + (it.fait ? ' checked' : '') +
+    ' aria-label="Fait">' + texte +
+    '<button class="fermer" data-nt-supitem="' + esc(it.id) + '" title="Supprimer cet élément" ' +
+    'aria-label="Supprimer l’élément">×</button>' +
+    (lignes.length > 1 && !it.fait && !ed
+      ? '<span class="note-br"></span><button type="button" class="note-decoupe" data-nt-decoupe="' + esc(it.id) + '">' +
+        lignes.length + ' lignes : en faire ' + lignes.length + ' éléments</button>' : '') +
+    '</div>';
 }
 function renderNotes() {
   var z = $('#aj-notes'); if (!z) return;
+  /* Une correction en cours survit à un rendu venu d'ailleurs : ce qui est
+     tapé reste tapé. */
+  var tape = A.noteEdit && $('#nt-edit') ? $('#nt-edit').value : null;
   var mes = notes();
-  var reste = function (n) { return (n.items || []).filter(function (x) { return !x.fait; }).length; };
-  var af = mes.reduce(function (s, n) { return s + reste(n); }, 0);
+  A.notesFaits = A.notesFaits || {};
+  var af = mes.reduce(function (s, n) { return s + itemsAFaire(n).length; }, 0);
   z.innerHTML = '<h2 class="aj-sous">Mes notes' +
     (af ? ' <span class="aj-compte">' + af + ' à faire</span>' : '') + '</h2>' +
     mes.map(function (n) {
-      var r = reste(n);
+      var r = itemsAFaire(n).length, faits = itemsFaits(n);
       return '<div class="note-c" data-note-id="' + esc(n.id) + '" style="--c:' + esc(n.couleur || '#6F6A5C') + '">' +
         '<div class="note-t">' +
         '<button class="note-titre" data-note="' + esc(n.id) + '" title="Modifier la note">' +
@@ -548,21 +577,26 @@ function renderNotes() {
         '<small class="note-reste">' + ((n.items || []).length ? (r ? r + ' à faire' : 'tout est fait') : '') + '</small>' +
         '<button class="fermer" data-notesup="' + esc(n.id) + '" title="Supprimer cette note" ' +
         'aria-label="Supprimer la note">×</button></div>' +
-        itemsAffiches(n).map(function (it) {
-          return '<div class="note-i' + (it.fait ? ' fait' : '') + '">' +
-            '<input type="checkbox" data-nt-coche="' + esc(it.id) + '"' + (it.fait ? ' checked' : '') +
-            ' aria-label="Fait">' +
-            '<span class="note-texte">' + esc(it.texte) + '</span>' +
-            '<button class="fermer" data-nt-supitem="' + esc(it.id) + '" title="Supprimer cet élément" ' +
-            'aria-label="Supprimer l’élément">×</button></div>';
-        }).join('') +
+        itemsAFaire(n).map(function (it) { return htmlItemNote(n, it); }).join('') +
+        (faits.length
+          ? '<details class="note-faits" data-faits="' + esc(n.id) + '"' + (A.notesFaits[n.id] ? ' open' : '') + '>' +
+            '<summary>' + picto('chevron') + faits.length + ' fait' + (faits.length > 1 ? 's' : '') + '</summary>' +
+            faits.map(function (it) { return htmlItemNote(n, it); }).join('') + '</details>'
+          : '') +
         '<input type="text" class="note-ajout" data-nt-ajout="' + esc(n.id) + '" autocomplete="off" ' +
         'enterkeyhint="next" placeholder="ajouter…" aria-label="Ajouter à ' + esc(n.titre || 'la note') + '"></div>';
     }).join('') +
     (mes.length
-      ? '<p class="aj-aide">Nouvelle note : + ▸ Note.</p>'
+      ? '<p class="aj-aide">Un appui sur un élément le corrige ; Entrée ajoute et garde le clavier. ' +
+        'Nouvelle note : + ▸ Note.</p>'
       : '<div class="aj-zone aj-discrete"><p class="aj-vide">Le + en bas ▸ Note : pour vous écrire ce ' +
         'qu’il ne faut pas oublier — un chantier qui se prépare, un appel à passer.</p></div>');
+  var f = $('#nt-edit');
+  if (f) {
+    if (tape != null) f.value = tape;
+    f.focus();
+    try { f.selectionStart = f.selectionEnd = f.value.length; } catch (e) { }
+  } else A.noteEdit = null;
 }
 function ouvrirNote(id) {
   var l = notes();
@@ -638,8 +672,55 @@ function ajouterItemNote(champ) {
     n.items.push({ id: uid(), texte: t, fait: false });
   }, true);
 }
+/* Corriger un élément sur place (lot f) : un appui sur son texte. Entrée ou
+   la sortie du champ enregistre, Échap annule, un champ vidé garde l'ancien
+   texte. Rien ne se refait pendant la frappe : seul l'appui et la fin
+   redessinent. */
+function corrigerItemNote(nid, iid) {
+  finirCorrectionNote(true);
+  A.noteEdit = { n: nid, i: iid };
+  renderNotes();
+}
+/* À la sortie du champ, seule la ligne corrigée se redessine : l'appui en
+   cours ailleurs (une case, un ×) trouve encore son bouton. */
+function finirCorrectionNote(enregistrer, seuleLaLigne) {
+  var ed = A.noteEdit; if (!ed) return;
+  A.noteEdit = null;
+  var f = $('#nt-edit');
+  var n = noteParId(ed.n);
+  var it = n && (n.items || []).filter(function (x) { return x.id === ed.i; })[0];
+  var t = f ? f.value.replace(/^\s+|\s+$/g, '') : '';
+  var change = enregistrer && it && t && t !== it.texte;
+  if (change) it.texte = t;
+  var ligne = f && f.closest ? f.closest('.note-i') : null;
+  if (seuleLaLigne && ligne && n && it) {
+    ligne.outerHTML = htmlItemNote(n, it);
+  } else renderNotes();
+  if (change) sauverCfg();
+}
+/* « N lignes : en faire N éléments » : l'élément devient N éléments, à sa
+   place, dans l'ordre, lignes vides écartées. */
+function decouperItemNote(nid, iid) {
+  majNote(nid, function (n) {
+    var k = -1;
+    n.items.forEach(function (x, j) { if (x.id === iid) k = j; });
+    if (k < 0) return;
+    var l = lignesItem(n.items[k]);
+    if (l.length < 2) return;
+    n.items.splice.apply(n.items, [k, 1].concat(l.map(function (t) {
+      return { id: uid(), texte: t, fait: false };
+    })));
+  });
+}
 function brancherNotes() {
   $('#aj-notes').addEventListener('click', function (e) {
+    var ed = e.target.closest('[data-nt-edit]');
+    if (ed) { corrigerItemNote(ed.closest('[data-note-id]').dataset.noteId, ed.dataset.ntEdit); return; }
+    if (e.target.closest('#nt-edit') || e.target.closest('summary')) return;
+    /* Tout autre geste enregistre d'abord la correction en cours. */
+    finirCorrectionNote(true);
+    var dc = e.target.closest('[data-nt-decoupe]');
+    if (dc) { decouperItemNote(dc.closest('[data-note-id]').dataset.noteId, dc.dataset.ntDecoupe); return; }
     var sup = e.target.closest('[data-notesup]');
     if (sup) {
       var n = noteParId(sup.dataset.notesup);
@@ -662,15 +743,32 @@ function brancherNotes() {
   $('#aj-notes').addEventListener('change', function (e) {
     var c = e.target.closest('[data-nt-coche]'); if (!c) return;
     var carte = c.closest('[data-note-id]');
+    finirCorrectionNote(true);
     majNote(carte.dataset.noteId, function (nn) {
       nn.items.forEach(function (x) { if (x.id === c.dataset.ntCoche) x.fait = c.checked; });
     });
   });
-  /* Entrée crée l'élément et garde le champ ouvert pour le suivant. */
   $('#aj-notes').addEventListener('keydown', function (e) {
+    var ed = e.target.id === 'nt-edit' ? e.target : null;
+    if (ed) {
+      if (e.key === 'Escape' || e.key === 'Esc') { e.preventDefault(); finirCorrectionNote(false); return; }
+      /* Dans une zone de plusieurs lignes, Entrée va à la ligne. */
+      if (e.key === 'Enter' && ed.tagName !== 'TEXTAREA') { e.preventDefault(); finirCorrectionNote(true); }
+      return;
+    }
+    /* Entrée crée l'élément et garde le champ ouvert pour le suivant. */
     var c = e.target.closest ? e.target.closest('[data-nt-ajout]') : null;
     if (!c || e.key !== 'Enter') return;
     e.preventDefault();
     ajouterItemNote(c);
   });
+  $('#aj-notes').addEventListener('focusout', function (e) {
+    if (e.target.id === 'nt-edit' && A.noteEdit) finirCorrectionNote(true, true);
+  });
+  /* « toggle » ne remonte pas : on l'écoute à la descente. Déplié, le pli des
+     faits le reste tant que l'application est ouverte. */
+  $('#aj-notes').addEventListener('toggle', function (e) {
+    var d = e.target.closest ? e.target.closest('[data-faits]') : null;
+    if (d) { A.notesFaits = A.notesFaits || {}; A.notesFaits[d.dataset.faits] = d.open; }
+  }, true);
 }

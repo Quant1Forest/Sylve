@@ -567,6 +567,52 @@ details.semaine summary span:first-child{flex:1}
 .note-ajout{width:100%;margin-top:6px;font:inherit;font-size:16px;padding:9px 10px;
   border:1px dashed var(--trait-fort);border-radius:9px;background:var(--papier);color:inherit}
 .note-ajout:focus{outline:2px solid var(--accent);border-style:solid;background:var(--carte)}
+/* Lot f : un appui sur le texte le corrige ; les cochés se replient sous
+   « N faits » ; un élément de plusieurs lignes se découpe d'un bouton. */
+.note-i{flex-wrap:wrap}
+button.note-texte{background:none;border:0;padding:0;margin:0;font:inherit;font-size:14.5px;
+  color:inherit;text-align:left;cursor:text;min-height:22px}
+.note-edit{flex:1;min-width:0;font:inherit;font-size:16px;padding:6px 8px;border:1px solid var(--accent);
+  border-radius:8px;background:var(--carte);color:inherit;outline:none;resize:vertical}
+.note-i input.note-edit,.note-i textarea.note-edit{flex:1;width:auto;height:auto;margin:0;accent-color:auto}
+.note-br{flex-basis:100%;height:0}
+.note-decoupe{flex:0 1 auto;margin:0 0 0 29px;max-width:calc(100% - 29px);width:auto;font:inherit;font-size:12.5px;font-weight:650;color:var(--tiede);
+  background:var(--tiede-fond);border:1px solid var(--tiede-trait);border-radius:99px;padding:4px 10px;
+  text-align:left;cursor:pointer}
+.note-faits{border-top:1px solid var(--trait)}
+.note-faits>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:4px;
+  font-size:12.5px;font-weight:600;color:var(--gris);padding:8px 0 4px}
+.note-faits>summary::-webkit-details-marker{display:none}
+.note-faits>summary .pic{width:14px;height:14px;transition:transform .15s}
+.note-faits[open]>summary .pic{transform:rotate(90deg)}
+.note-faits .note-i:first-of-type{border-top:0}
+
+/* --------------------------------------------- sauvegarde, corbeille --- */
+/* Lot f : deux écrans du ☰, sortis des Réglages (maquette tour 2). */
+.sv-etat{margin:0 0 12px;display:grid;gap:4px;font-size:14px}
+.sv-etat small{font-size:12.5px;color:var(--doux)}
+.sv-etat b.sv-vieux{color:var(--alerte)}
+.sv-large{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;
+  padding:14px 16px;font-size:16px}
+.sv-large .pic{width:20px;height:20px}
+.sv-zone{background:var(--carte);border:1px solid var(--trait);border-radius:12px;overflow:hidden;
+  margin-bottom:12px}
+.sv-zone button{display:flex;align-items:center;gap:12px;width:100%;padding:11px 14px;text-align:left;
+  border:0;border-top:1px solid var(--trait);background:none;font:inherit;color:inherit;cursor:pointer}
+.sv-zone button:first-child{border-top:0}
+.sv-txt{flex:1;min-width:0;display:grid;gap:2px}
+.sv-txt b{font-size:15px}
+.sv-txt small{font-size:12px;color:var(--doux)}
+.sv-ic .pic{width:20px;height:20px;color:var(--vert-marque)}
+.sv-ch .pic{width:16px;height:16px;color:var(--gris)}
+.sv-pli{background:var(--carte);border:1px solid var(--trait);border-radius:12px;padding:0 14px}
+.sv-pli>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;
+  padding:12px 0;font-weight:600;font-size:14px}
+.sv-pli>summary::-webkit-details-marker{display:none}
+.sv-pli>summary span:first-child{flex:1}
+.sv-pli>summary .pic{transition:transform .15s}
+.sv-pli[open]>summary .pic{transform:rotate(90deg)}
+.sv-pli[open]{padding-bottom:12px}
 .kpi small{font-size:11px;color:var(--doux)}
 
 /* ------------------------------------------------------ aujourd'hui --- */
@@ -1824,8 +1870,22 @@ if (froid && s > 0) montrer(s);
         <button class="btn-min" id="r-qual-add" style="margin-top:9px">Ajouter une qualité</button>
       </div>
       </div><!-- /mod-cubage -->
-      <p class="eyebrow reg-titre" data-sec="general" data-sous="marque" style="margin:4px 0 8px">Mon entreprise</p>
-      <div class="carte" data-sec="general" data-sous="marque" id="c-marque">
+      <!-- Lot f : la remise à zéro ne touche que le cubage, elle vit avec lui. -->
+      <div class="carte" data-sec="cubage" data-sous="reset" id="c-reset-cubage">
+        <h2>Remise à zéro</h2>
+        <p class="muted" style="font-size:12.5px;margin:0 0 11px">
+          Rétablit les essences, les qualités et les seuils de cubage tels qu'ils étaient
+          à l'installation. Vos bordereaux, vos chantiers, votre stock et vos autres
+          réglages ne sont pas touchés.
+        </p>
+        <div class="btn-rang">
+          <button class="btn danger btn-min" id="r-reset-cfg">Rétablir les listes de cubage</button>
+        </div>
+      </div>
+      <!-- Lot f : le nom et le logo de l'entreprise, en tête d'Entreprise (une
+           seule « Entreprise » dans les réglages). -->
+      <p class="eyebrow reg-titre" data-sec="ent" data-sous="marque" style="margin:4px 0 8px">Mon entreprise</p>
+      <div class="carte" data-sec="ent" data-sous="marque" id="c-marque">
         <div class="champ"><label class="eyebrow" for="r-ent-nom">Nom de l’entreprise</label>
           <input type="text" id="r-ent-nom" autocomplete="off" placeholder="Mon entreprise"></div>
         <div class="grille g2">
@@ -1849,7 +1909,7 @@ if (froid && s > 0) montrer(s);
           reste légère. Elle apparaît sur cet écran d’entreprise et au démarrage.</p>
       </div>
 
-      <p class="eyebrow reg-titre" data-sec="general" data-sous="appli" style="margin:22px 0 8px">L’application</p>
+      <p class="eyebrow reg-titre" data-sec="general" data-sous="appli" style="margin:4px 0 8px">L’application</p>
       <div class="carte" data-sec="general" data-sous="appli" id="c-appli">
         <h2>Application</h2>
         <p class="muted" style="font-size:12.5px;margin:0 0 10px" id="r-appli-etat"></p>
@@ -1878,7 +1938,7 @@ if (froid && s > 0) montrer(s);
         </label>
         <p class="muted" style="font-size:12px;margin:10px 0 0" id="r-version"></p>
       </div>
-      <p class="eyebrow reg-titre" data-sec="ent" data-sous="journee" style="margin:4px 0 8px">Ma journée de travail</p>
+      <p class="eyebrow reg-titre" data-sec="ent" data-sous="journee" style="margin:22px 0 8px">Ma journée de travail</p>
       <div class="carte" data-sec="ent" data-sous="journee" id="c-ch-regl">
         <div class="grille g2">
           <div class="champ"><label class="eyebrow" for="r-hj">Heures dans une journée</label>
@@ -1963,6 +2023,11 @@ if (froid && s > 0) montrer(s);
               <option value="abattu">le montant après abattement</option>
               <option value="brut">le chiffre d’affaires brut</option>
             </select></div>
+          <div class="champ"><label class="eyebrow" for="r-baseimp">Impôt calculé sur</label>
+            <select id="r-baseimp">
+              <option value="abattu">le montant après abattement</option>
+              <option value="brut">le chiffre d’affaires brut</option>
+            </select></div>
           <div class="champ"><label class="eyebrow" for="r-abv">Abattement vente (%)</label>
             <input type="text" id="r-abv" inputmode="decimal" autocomplete="off"></div>
           <div class="champ"><label class="eyebrow" for="r-cfe">CFE annuelle (€)</label>
@@ -1972,6 +2037,22 @@ if (froid && s > 0) montrer(s);
             <input type="text" id="r-cfeca" inputmode="decimal" autocomplete="off"
               placeholder="celui d'une année type"></div>
         </div>
+        <!-- Lot f : les tranches s'écrivaient dans Argent ▸ Année ▸ Déclarations,
+             faute d'autre place ; un taux ne s'écrit que dans Réglages. -->
+        <p class="eyebrow" style="margin:14px 0 6px">Tranches de l’impôt</p>
+        <div class="grille g3" id="r-tranches">
+          <div class="champ"><label class="eyebrow" for="r-cap">Reste dans la tranche (€)</label>
+            <input type="text" id="r-cap" inputmode="decimal" autocomplete="off"
+              placeholder="à renseigner"></div>
+          <div class="champ"><label class="eyebrow" for="r-t1">Taux de la tranche (%)</label>
+            <input type="text" id="r-t1" inputmode="decimal" autocomplete="off"></div>
+          <div class="champ"><label class="eyebrow" for="r-t2">Taux au-delà (%)</label>
+            <input type="text" id="r-t2" inputmode="decimal" autocomplete="off"></div>
+        </div>
+        <p class="muted" style="font-size:12px;margin:4px 0 0">
+          Pour l’impôt estimé de Déclarations : la base après abattement entre dans la
+          tranche, dont il reste ce montant, puis passe au taux d’au-delà.
+        </p>
         <p class="muted" style="font-size:12px;margin:9px 0 0">
           Servent au prix de revient et à l'estimation des prélèvements. Ce sont vos taux :
           Sylve n'en connaît aucun.
@@ -2029,34 +2110,6 @@ if (froid && s > 0) montrer(s);
           pas le stock.
         </p>
       </div>
-      <p class="eyebrow reg-titre" data-sec="general" data-sous="sauvegarde" style="margin:22px 0 8px">Sauvegarde</p>
-      <div class="carte" data-sec="general" id="c-sauvegarde">
-        <div class="carte-titre"><h2>Sauvegarde générale</h2>
-          <button class="btn primaire btn-min" id="s-tout">Tout sauvegarder</button></div>
-        <p class="muted" style="font-size:12.5px;margin:0 0 10px" id="s-etat"></p>
-        <div class="btn-rang">
-          <button class="btn" id="s-restaurer">Restaurer un fichier</button>
-          <button class="btn" id="s-recuperer">Corbeille…</button>
-        </div>
-        <div id="s-recup" hidden></div>
-        <p class="muted" style="font-size:12px;margin:11px 0 0">
-          Une seule sauvegarde pour toute l'application — chantiers, journées, stock,
-          finances, bordereaux et réglages dans un même fichier. C'est aussi par là qu'on
-          restaure une sauvegarde reçue d'ailleurs.
-        </p>
-      </div>
-      <div class="carte" data-sec="general">
-        <h2>Remise à zéro</h2>
-        <p class="muted" style="font-size:12.5px;margin:0 0 11px">
-          Rétablit les essences, les qualités et les seuils de cubage tels qu'ils étaient
-          à l'installation. Vos bordereaux, vos chantiers, votre stock et vos autres
-          réglages ne sont pas touchés.
-        </p>
-        <div class="btn-rang">
-          <button class="btn danger btn-min" id="r-reset-cfg">Rétablir les listes de cubage</button>
-        </div>
-      </div>
-
       <p class="eyebrow reg-titre" data-sec="general" data-sous="maj" style="margin:22px 0 8px">Ce qui a changé</p>
       <div class="carte" data-sec="general" data-sous="maj" id="c-notes-maj"></div>
       </div><!-- /regl-corps -->
@@ -2079,6 +2132,45 @@ if (froid && s > 0) montrer(s);
     <section class="vue" id="vue-notes" role="tabpanel">
       <div class="aj">
         <section class="aj-bloc" id="aj-notes"></section>
+      </div>
+    </section>
+
+    <!-- Sauvegarde (lot f) : un écran à elle, sorti des Réglages (une seule
+         porte). On y arrive par le ☰ et par « Sauvegarde à faire »
+         d'Aujourd'hui ; le retour ramène d'où l'on vient. -->
+    <section class="vue" id="vue-sauvegarde" role="tabpanel">
+      <div class="carte" id="c-sauvegarde">
+        <p class="sv-etat" id="s-etat"></p>
+        <button class="btn primaire sv-large" id="s-tout"></button>
+        <p class="muted" style="font-size:12px;margin:8px 0 0">Le téléphone vous propose où
+          l’envoyer : Drive, mail, ordinateur. Le rappel revient dans Aujourd’hui un mois après.</p>
+      </div>
+      <div class="sv-zone">
+        <button type="button" id="s-restaurer"><span class="sv-ic" data-pic="importer"></span>
+          <span class="sv-txt"><b>Restaurer un fichier</b>
+          <small>Sylve vous demande à chaque fois : fusionner ou remplacer</small></span>
+          <span class="sv-ch" data-pic="chevron"></span></button>
+        <button type="button" id="s-vers-corbeille"><span class="sv-ic" data-pic="corbeille"></span>
+          <span class="sv-txt"><b>Corbeille</b><small id="s-corb-compte"></small></span>
+          <span class="sv-ch" data-pic="chevron"></span></button>
+      </div>
+      <!-- Les copies automatiques étaient rangées dans la corbeille ; ce sont
+           des copies à restaurer, pas des choses supprimées. -->
+      <details class="sv-pli" id="s-copies">
+        <summary><span id="s-copies-titre">Copies automatiques</span><span class="sv-ch" data-pic="chevron"></span></summary>
+        <div id="s-copies-liste"></div>
+      </details>
+      <p class="muted" style="font-size:12px;margin:12px 2px 0">
+        Une seule sauvegarde pour toute l'application — chantiers, journées, stock,
+        finances, bordereaux et réglages dans un même fichier. C'est aussi par là qu'on
+        restaure une sauvegarde reçue d'ailleurs.
+      </p>
+    </section>
+
+    <!-- Corbeille (lot f) : un écran à elle, par le ☰ et par la Sauvegarde. -->
+    <section class="vue" id="vue-corbeille" role="tabpanel">
+      <div class="carte">
+        <div id="s-recup"></div>
       </div>
     </section>
 
@@ -6447,26 +6539,9 @@ function impotEstime(base, cfg) {
     total: arr(b1 * t1 / 100 + b2 * t2 / 100, 2) };
 }
 
-/* Le versement libératoire : l'impôt payé avec les cotisations, en
-   pourcentage du chiffre d'affaires BRUT — ni abattement, ni tranche. « Je
-   vais sûrement passer au versement libératoire pour l'an prochain. » Les
-   taux sont les siens, modifiables : 1 % sur les ventes et 1,7 % sur les
-   prestations à ce jour. Le débours reste dehors, comme partout.
-
-   Il vaut à partir d'une année : les années d'avant restent au barème, sinon
-   cocher la case réécrirait les estimations passées. */
-function vlApplicable(cfg, annee) {
-  var d = cfg && cfg.vlDepuis;
-  return d != null && d !== '' && nb(annee) >= nb(d);
-}
-function versementLiberatoire(ca, cfg) {
-  var c = cfg || {};
-  var tv = c.vlTauxVente != null ? nb(c.vlTauxVente) : 1;
-  var tp = c.vlTauxPresta != null ? nb(c.vlTauxPresta) : 1.7;
-  var v = arr(nb(ca && ca.vente) * tv / 100, 2);
-  var p = arr(nb(ca && ca.prestation) * tp / 100, 2);
-  return { tauxVente: tv, tauxPresta: tp, vente: v, prestation: p, total: arr(v + p, 2) };
-}
+/* Le versement libératoire (4.83) est parti le 10/12 : il n'existe qu'au
+   régime de l'URSSAF, pas à la MSA. Ses valeurs restent dans la
+   configuration et les sauvegardes, sans être lues. */
 
 /* Taux de réussite des devis : combien de propositions se transforment.
    Qui a un devis se lit sur la fiche depuis la 4.36 ; la règle vit dans le
@@ -6508,7 +6583,6 @@ var M = {
   parPrestation: parPrestation, parFamille: parFamille,
   parCategorie: parCategorie, parFournisseur: parFournisseur,
   simulation: simulation, impotEstime: impotEstime,
-  vlApplicable: vlApplicable, versementLiberatoire: versementLiberatoire,
   PERIODICITES: PERIODICITES, parAn: parAn, nomPeriodicite: nomPeriodicite,
   coutAnnuel: coutAnnuel, totalChargesAnnuel: totalChargesAnnuel,
   echeances: echeances, chargesDues: chargesDues,
@@ -7173,7 +7247,8 @@ window.BCS = S;
 'use strict';
 
 var JOUR = 86400000;
-var MAX_INSTANTANES = 7;      // une semaine de photos quotidiennes
+var MAX_INSTANTANES = 7;      // sept copies, une toutes les deux semaines (lot f)
+var JOURS_ENTRE_COPIES = 14;  // « toutes les deux semaines » (10/12)
 var JOURS_POUBELLE = 30;      // délai avant effacement réel
 /* Le chemin que disent les confirmations de suppression : un seul texte, pour
    qu'un déplacement de la corbeille ne laisse pas neuf messages faux. */
@@ -7194,6 +7269,19 @@ function rotation(cles, max) {
   var s = cles.filter(function (k) { return k.indexOf('bordcub.snap.') === 0; }).sort();
   var trop = s.length - (max || MAX_INSTANTANES);
   return trop > 0 ? s.slice(0, trop) : [];
+}
+
+/* Une copie automatique est due quand la plus récente a quatorze jours ou
+   plus, comptés en cases du calendrier (la clé porte le jour local), ou
+   qu'il n'y en a aucune. */
+function copieDue(cles, maintenant, jours) {
+  var s = cles.filter(function (k) { return k.indexOf('bordcub.snap.') === 0; }).sort();
+  if (!s.length) return true;
+  var d = s[s.length - 1].slice('bordcub.snap.'.length).split('-');
+  var derniere = new Date(+d[0], +d[1] - 1, +d[2]).getTime();
+  var n = new Date(maintenant);
+  var auj = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
+  return Math.round((auj - derniere) / JOUR) >= (jours == null ? JOURS_ENTRE_COPIES : jours);
 }
 
 /* Entrées de corbeille dont le délai est écoulé. entrees : [{cle, suppr}] */
@@ -7300,6 +7388,7 @@ function octets(n) {
 
 window.BCB = {
   JOUR: JOUR, MAX_INSTANTANES: MAX_INSTANTANES, JOURS_POUBELLE: JOURS_POUBELLE,
+  JOURS_ENTRE_COPIES: JOURS_ENTRE_COPIES, copieDue: copieDue,
   CHEMIN_CORBEILLE: CHEMIN_CORBEILLE,
   jour: jour, cleInstantane: cleInstantane, clePoubelle: clePoubelle,
   rotation: rotation, aPurger: aPurger,
@@ -8162,11 +8251,16 @@ function sansPhotos(piles) {
     return c;
   });
 }
+/* Une copie toutes les deux semaines, plus chaque jour (lot f) : « j'ai pas
+   des choses à changer tous les jours… ça fait plein de sauvegardes
+   inutiles. » La plus récente décide ; sans copie, on en fait une. */
 function instantaneDuJour() {
   var cle = B.cleInstantane(Date.now());
-  return Store.get(cle).then(function (v) {
-    /* Une entreprise sans cubage a autant besoin de sa copie du jour qu'une
-       autre : le critère est d'avoir des données, pas d'avoir des bordereaux. */
+  return Store.keys().then(function (ks) {
+    return B.copieDue(ks, Date.now()) ? Store.get(cle) : true;
+  }).then(function (v) {
+    /* Une entreprise sans cubage a autant besoin de sa copie qu'une autre :
+       le critère est d'avoir des données, pas d'avoir des bordereaux. */
     if (v || !aDesDonnees()) return;
     return tousLesBordereaux().then(function (bs) {
       if (!aDesDonnees()) return;
@@ -8570,33 +8664,70 @@ function tableauSorties() {
     }).join('') + '</tbody></table></div></div>';
 }
 
+/* ☰ ▸ Sauvegarde (lot f) : un écran à elle, sorti des Réglages. Appelée
+   après chaque copie, suppression ou restauration : l'état, le compte de la
+   corbeille et les copies automatiques suivent. */
 function renderSauvegarde() {
   var e = $('#s-etat'); if (!e) return;
   var c = contenuSauvegarde();
   var q = B.depuisQuand(A.export, Date.now());
   var vieux = c.length && B.sauvegardeAncienne(A.export, Date.now());
-  e.style.color = '';
   e.innerHTML = !c.length
     ? 'Rien à sauvegarder pour l’instant.'
-    : '<b' + (vieux ? ' style="color:#B4231F"' : '') + '>' +
+    : '<b' + (vieux ? ' class="sv-vieux"' : '') + '>' +
       (q ? 'Dernière sauvegarde ' + esc(q) + '.' : 'Aucune sauvegarde n’est jamais sortie de ce téléphone.') +
       '</b>' +
-      (vieux ? ' Vos données ne vivent qu’ici : une copie ailleurs, et vous ne risquez plus rien.' : '') +
-      '<br><span style="font-size:12px">Le fichier emportera ' + esc(listerContenu(c)) + '.</span>';
-  if (!$('#s-recup').hidden) renderRecup();
+      (vieux ? '<small>Vos données ne vivent qu’ici : une copie ailleurs, et vous ne risquez plus rien.</small>' : '') +
+      '<small>Le fichier emportera ' + esc(listerContenu(c)) + '.</small>';
+  $('#s-tout').innerHTML = picto('sauvegarde') + 'Tout sauvegarder';
+  $$('#vue-sauvegarde [data-pic]').forEach(function (x) {
+    if (!x.firstChild) x.innerHTML = picto(x.dataset.pic);
+  });
+  corbeille().then(function (pou) {
+    var z = $('#s-corb-compte'); if (!z) return;
+    z.textContent = (pou.length ? pou.length + ' élément' + (pou.length > 1 ? 's' : '') : 'vide') +
+      ' · ce que vous supprimez y reste ' + B.JOURS_POUBELLE + ' jours';
+  });
+  renderCopies();
+  if (A.vue === 'corbeille') renderRecup();
   /* La ligne « Sauvegarde à faire » d'Aujourd'hui tombe dès la copie faite. */
   renderAujourdhui();
 }
 
+/* Les copies automatiques, une toutes les deux semaines (lot f). Elles
+   vivaient sous la corbeille : ce sont des copies à restaurer, pas des choses
+   supprimées. Le pli se rouvre comme on l'a laissé. */
+function renderCopies() {
+  var z = $('#s-copies-liste'); if (!z) return;
+  Store.keys().then(function (ks) {
+    var snaps = ks.filter(function (k) { return k.indexOf('bordcub.snap.') === 0; }).sort().reverse();
+    $('#s-copies-titre').textContent = 'Copies automatiques' + (snaps.length ? ' (' + snaps.length + ')' : '');
+    var h = '<p class="muted" style="font-size:12px;margin:2px 0 8px">Sylve en garde une toutes les ' +
+      'deux semaines, ici, sur ce téléphone : les ' + B.MAX_INSTANTANES + ' dernières.</p>';
+    h += snaps.length ? snaps.map(function (k) {
+      var d = k.slice('bordcub.snap.'.length).split('-');
+      return '<div class="liste-item"><span class="pastille" style="background:var(--plaq)"></span>' +
+        '<div class="li-c"><b>' + d[2] + '/' + d[1] + '/' + d[0] + '</b>' +
+        '<small>copie complète de ce jour-là</small></div>' +
+        '<button class="btn-min" data-instantane="' + esc(k) + '">Restaurer</button></div>';
+    }).join('') : '<p class="muted" style="font-size:12.5px;margin:0">Aucune copie pour l’instant.</p>';
+    h += '<p class="muted" style="font-size:12px;margin:12px 0 0" id="s-place"></p>';
+    z.innerHTML = h;
+    Store.place().then(function (p) {
+      var el = $('#s-place'); if (!el) return;
+      el.textContent = 'Stockage : ' + Store.mode() +
+        (p ? ' · ' + B.octets(p.utilise) + ' occupés' : '');
+    });
+  });
+}
+
+/* ☰ ▸ Corbeille (lot f) : un écran à elle. Même contenu qu'avant. */
 function renderRecup() {
   var z = $('#s-recup'); if (!z) return;
-  z.innerHTML = '<p class="muted" style="font-size:12px;margin:12px 0 6px">Chargement…</p>';
-  Promise.all([corbeille(), Store.keys()]).then(function (r) {
-    var pou = r[0];
-    var snaps = r[1].filter(function (k) { return k.indexOf('bordcub.snap.') === 0; }).sort().reverse();
+  corbeille().then(function (pou) {
     var COUL = { bordereau: '#7A8471', chantier: '#2E4A3C', depense: '#8A5A2B', pile: '#5B3A1E',
       charge: '#B98A00', produit: '#C4611B', fournisseur: '#7A8471', commande: '#2E7D46', sortie: '#8A5A2B', note: '#1F5FA9' };
-    var h = '<p class="muted" style="font-size:12px;margin:12px 0 6px">Ce que vous supprimez arrive ici. ' +
+    var h = '<p class="muted" style="font-size:12px;margin:0 0 6px">Ce que vous supprimez arrive ici. ' +
       'Vous pouvez le restaurer pendant ' + B.JOURS_POUBELLE + ' jours ; ensuite il est effacé automatiquement.</p>';
     h += pou.length ? pou.map(function (p) {
       var d = CORBEILLE[p.type] || {};
@@ -8612,23 +8743,7 @@ function renderRecup() {
         '<button class="btn-min" data-repecher="' + esc(p.cle) + '">Récupérer</button>' +
         '<button class="btn-min" data-jeterdef="' + esc(p.cle) + '">Supprimer</button></div></div>';
     }).join('') : '<p class="muted" style="font-size:12.5px;margin:0 0 6px">Corbeille vide.</p>';
-
-    h += '<p class="muted" style="font-size:12px;margin:14px 0 6px">Copies automatiques quotidiennes</p>';
-    h += snaps.length ? snaps.map(function (k) {
-      var d = k.slice('bordcub.snap.'.length).split('-');
-      return '<div class="liste-item"><span class="pastille" style="background:#2E4A3C"></span>' +
-        '<div class="li-c"><b>' + d[2] + '/' + d[1] + '/' + d[0] + '</b>' +
-        '<small>copie complète de la journée</small></div>' +
-        '<button class="btn-min" data-instantane="' + esc(k) + '">Restaurer</button></div>';
-    }).join('') : '<p class="muted" style="font-size:12.5px;margin:0">Aucune copie pour l’instant.</p>';
-
-    h += '<p class="muted" style="font-size:12px;margin:12px 0 0" id="s-place"></p>';
     z.innerHTML = h;
-    Store.place().then(function (p) {
-      var el = $('#s-place'); if (!el) return;
-      el.textContent = 'Stockage : ' + Store.mode() +
-        (p ? ' · ' + B.octets(p.utilise) + ' occupés' : '');
-    });
   });
 }
 
@@ -8715,7 +8830,7 @@ var SEC_DE_MODULE = {
   finances: 'fin', stock: 'stock', vehicule: 'vehicule', achats: 'fin'
 };
 var RACCOURCIS_REGLAGES = {
-  maj: ['general', 'maj'], sauvegarde: ['general', 'sauvegarde'],
+  maj: ['general', 'maj'], marque: ['ent', 'marque'],
   stock: ['ent', 'stock'], listes: ['ent', 'listes'], fin: ['ent', 'fin'],
   journee: ['ent', 'journee'], vehicule: ['ent', 'vehicule'],
   alertes: ['ent', 'alertes']
@@ -8742,6 +8857,9 @@ function versZoneReglages(sous) {
   if (t && t.scrollIntoView) t.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 function allerReglages(sec) {
+  /* Sauvegarde et Corbeille ont quitté les Réglages (lot f) : un ancien
+     chemin vers elles mène à leur écran. */
+  if (sec === 'sauvegarde' || sec === 'corbeille') { allerModule(sec); return; }
   var r = RACCOURCIS_REGLAGES[sec];
   var zone = null;
   if (r) { sec = r[0]; zone = r[1]; }
@@ -8835,6 +8953,11 @@ function brancherReglagesMarque() {
    plus, et la liste devient un journal qu'on ne lit pas.
    « vue » rend la ligne cliquable et mène à l'écran concerné. */
 var NOTES_MAJ = [
+  { v: '4.98', quoi: [
+    { t: 'Mes notes : les éléments faits se replient, un appui corrige un élément, une vieille note sur plusieurs lignes se découpe d’un bouton', vue: 'notes' },
+    { t: 'Sauvegarde et Corbeille ont leur écran dans le ☰ ; les copies automatiques se font toutes les deux semaines', vue: 'sauvegarde' },
+    { t: 'Réglages ▸ Financier reçoit les tranches de l’impôt et sa base ; le versement libératoire, qui n’existe pas à la MSA, est retiré', vue: 'reglages' }
+  ] },
   { v: '4.97', quoi: [
     { t: 'Stock : une carte par produit, avec ce qui est en stock, ce qui est réservé pour vos chantiers signés et ce qui reste disponible', vue: 'stock2' },
     { t: '« Compter le stock » : tapez ce que vous voyez, Sylve note l’écart comme une perte ou une récupération, sans réécrire l’historique', vue: 'stock2' },
@@ -9242,6 +9365,7 @@ function aller(v) {
   /* Un essai de taux dure le temps de son écran (lots d2 et e). */
   if (v !== 'analyses') { A.essaiSim = null; A.essaiDecl = null; }
   if (v !== 'revient') A.essaiHyp = null;
+  if (A.vue === 'notes' && v !== 'notes') finirCorrectionNote(true);
   A.vue = v;
   $$('.onglets button').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.vue === v)); });
   amenerPastilleEnVue();
@@ -9274,6 +9398,8 @@ function aller(v) {
   if (v === 'echeancesv') renderEcheancesV();
   if (v === 'coutsv') renderCoutsV();
   if (v === 'notes') renderNotes();
+  if (v === 'sauvegarde') { $('#s-copies').open = !!A.copiesOuvertes; renderSauvegarde(); }
+  if (v === 'corbeille') renderRecup();
   if (v !== 'calendrier') fermerBulleJour();
   if (v !== 'accueil') oterBulleAuj();
   majCadre();
@@ -9438,8 +9564,7 @@ function brancher() {
     }
   });
   $('#s-recup').addEventListener('click', function (e) {
-    var rp = e.target.closest('[data-repecher]'), ins = e.target.closest('[data-instantane]'),
-      jd = e.target.closest('[data-jeterdef]');
+    var rp = e.target.closest('[data-repecher]'), jd = e.target.closest('[data-jeterdef]');
     if (jd) {
       corbeille().then(function (l) {
         var it = l.filter(function (x) { return x.cle === jd.dataset.jeterdef; })[0];
@@ -9447,7 +9572,7 @@ function brancher() {
         var d = CORBEILLE[it.type] || {};
         if (!confirm('Supprimer définitivement « ' + (it.nom || d.nom || 'cet élément') +
           ' » ?\n\nCette fois c’est sans retour : rien ne permettra de le récupérer.')) return;
-        Store.del(it.cle).then(function () { renderRecup(); toast('Supprimé définitivement.'); });
+        Store.del(it.cle).then(function () { renderRecup(); renderSauvegarde(); toast('Supprimé définitivement.'); });
       });
       return;
     }
@@ -9456,16 +9581,19 @@ function brancher() {
         var it = l.filter(function (x) { return x.cle === rp.dataset.repecher; })[0];
         if (!it) { renderRecup(); return; }
         var suite = it.type === 'bordereau' ? repecher(it.cle) : repecherObjet(it);
-        return suite.then(renderRecup);
+        return suite.then(renderRecup).then(renderSauvegarde);
       });
-      return;
-    }
-    if (ins) {
-      if (!confirm('Restaurer la copie du ' + ins.dataset.instantane.slice(-10) +
-        ' ?\n\nLes bordereaux qu’elle contient seront ajoutés à côté des vôtres, rien ne sera écrasé.')) return;
-      lire(ins.dataset.instantane, null).then(function (o) { return integrer(o, 'copie du jour'); });
     }
   });
+  /* Les copies automatiques, dans l'écran Sauvegarde depuis le lot f. */
+  $('#s-copies-liste').addEventListener('click', function (e) {
+    var ins = e.target.closest('[data-instantane]'); if (!ins) return;
+    if (!confirm('Restaurer la copie du ' + ins.dataset.instantane.slice(-10) +
+      ' ?\n\nLes bordereaux qu’elle contient seront ajoutés à côté des vôtres, rien ne sera écrasé.')) return;
+    lire(ins.dataset.instantane, null).then(function (o) { return integrer(o, 'copie automatique'); });
+  });
+  /* Déplié, le pli des copies le reste tant que l'application est ouverte. */
+  $('#s-copies').addEventListener('toggle', function () { A.copiesOuvertes = this.open; });
   $('#e-xlsx').addEventListener('click', exportXlsx);
   $('#e-csv').addEventListener('click', exportCsv);
   $('#e-json').addEventListener('click', exportJson);
@@ -9750,33 +9878,14 @@ function brancher() {
     if (vm) ouvrirVersement(vm.dataset.versmod);
   });
   $('#ana-corps').addEventListener('change', function (e) {
-    if (e.target.closest('#decl-vl')) {
-      /* Cocher propose l'année prochaine : c'est pour l'an prochain qu'il
-         compte y passer. Décocher retire l'année, pas les taux. */
-      A.cfg.vlDepuis = e.target.checked ? new Date().getFullYear() + 1 : null;
-      sauverCfg(); renderAnalyses(); return;
-    }
-    if (e.target.closest('#decl-vl-an') || e.target.closest('#decl-vl-tp') ||
-      e.target.closest('#decl-vl-tv')) {
-      var depuis = Math.round(FIN.nb($('#decl-vl-an').value));
-      if (depuis > 1900) A.cfg.vlDepuis = depuis;
-      A.cfg.vlTauxPresta = $('#decl-vl-tp').value.trim() === '' ? null : FIN.nb($('#decl-vl-tp').value);
-      A.cfg.vlTauxVente = $('#decl-vl-tv').value.trim() === '' ? null : FIN.nb($('#decl-vl-tv').value);
-      sauverCfg(); renderAnalyses(); return;
-    }
-    /* Le taux de cotisations et sa base sont un essai (lot e, règle du
-       10/12) : ils ne se changent que dans Réglages ▸ Financier. */
-    if (e.target.closest('#decl-cot') || e.target.closest('#decl-base')) {
-      essayerDeclaration($('#decl-cot').value, $('#decl-base').value);
+    /* Cotisations, base et tranches sont un essai (lots e et f, règle du
+       10/12) : ils ne se changent que dans Réglages ▸ Financier. Le
+       versement libératoire est parti le 10/12 : il n'existe pas à la MSA. */
+    if (e.target.closest('#decl-cot') || e.target.closest('#decl-base') || e.target.closest('#decl-cap') ||
+      e.target.closest('#decl-t1') || e.target.closest('#decl-t2')) {
+      essayerDeclaration({ cot: $('#decl-cot').value, base: $('#decl-base').value,
+        cap: $('#decl-cap').value, t1: $('#decl-t1').value, t2: $('#decl-t2').value });
       return;
-    }
-    /* Les tranches de l'impôt n'existent qu'ici : elles s'écrivent ici,
-       sans réécrire le taux de cotisations. */
-    if (e.target.closest('#decl-cap') || e.target.closest('#decl-t1') || e.target.closest('#decl-t2')) {
-      A.cfg.impotCapacite = $('#decl-cap').value.trim() === '' ? null : FIN.nb($('#decl-cap').value);
-      A.cfg.impotTaux1 = $('#decl-t1').value.trim() === '' ? null : FIN.nb($('#decl-t1').value);
-      A.cfg.impotTaux2 = $('#decl-t2').value.trim() === '' ? null : FIN.nb($('#decl-t2').value);
-      sauverCfg(); renderAnalyses(); return;
     }
     if (!e.target.closest('#sim-cot') && !e.target.closest('#sim-imp') && !e.target.closest('#sim-base')) return;
     /* Un essai (lot d2) : rien n'est écrit dans les réglages. */
@@ -10237,12 +10346,7 @@ function brancher() {
   $('#b-xlsx').addEventListener('click', exportStockXlsx);
   $('#s-tout').addEventListener('click', sauvegarderTout);
   $('#s-restaurer').addEventListener('click', importJson);
-  $('#s-recuperer').addEventListener('click', function () {
-    var z = $('#s-recup');
-    z.hidden = !z.hidden;
-    this.textContent = z.hidden ? 'Corbeille…' : 'Masquer';
-    if (!z.hidden) renderRecup();
-  });
+  $('#s-vers-corbeille').addEventListener('click', function () { allerModule('corbeille'); });
   $('#i-coller').addEventListener('click', function () { if (!A.bord) nouveauBordereau(); ouvrirColler(); });
 
   /* --- réglages --- */
@@ -10391,7 +10495,7 @@ function vueDemandee(def) {
     var m = /[?&]vue=([a-z]+)/.exec(location.search || '');
     var v = m && m[1];
     if (v && ['saisie', 'bordereau', 'syntheses', 'fichiers', 'reglages',
-      'stock', 'bois', 'lieux', 'accueil', 'carnet', 'chantier', 'estimer', 'rendements', 'calendrier', 'finances', 'tva', 'depenses', 'stock2', 'charges', 'carte', 'analyses', 'commandes', 'revient', 'notes'].indexOf(v) >= 0) return v;
+      'stock', 'bois', 'lieux', 'accueil', 'carnet', 'chantier', 'estimer', 'rendements', 'calendrier', 'finances', 'tva', 'depenses', 'stock2', 'charges', 'carte', 'analyses', 'commandes', 'revient', 'notes', 'sauvegarde', 'corbeille'].indexOf(v) >= 0) return v;
   } catch (e) { }
   return def;
 }
@@ -10495,7 +10599,8 @@ function init() {
           rendements: 'rendements', estimer: 'rendements', finances: 'finances', tva: 'finances', depenses: 'finances',
           charges: 'finances', stock2: 'stock', commandes: 'stock', revient: 'stock', carte: 'chantiers', analyses: 'finances',
           carnetv: 'vehicule', echeancesv: 'vehicule', coutsv: 'vehicule',
-          achats: 'achats', budget: 'achats', fichech: 'chantiers', notes: 'notes' };
+          achats: 'achats', budget: 'achats', fichech: 'chantiers', notes: 'notes',
+          sauvegarde: 'sauvegarde', corbeille: 'corbeille' };
         var mod = MOD_DE_VUE[vd] || 'cubage';
         renderReglages();
         if (actif && A.index.some(function (x) { return x.id === actif; })) {
@@ -10665,6 +10770,16 @@ var MODULES = {
   notes: {
     nom: 'Mes notes', defaut: 'notes',
     vues: [['notes', 'Mes notes']]
+  },
+  /* Sauvegarde et Corbeille ouvraient la carte des Réglages (lots 5a à e) :
+     depuis le lot f, chacune son écran, une seule porte. */
+  sauvegarde: {
+    nom: 'Sauvegarde', defaut: 'sauvegarde',
+    vues: [['sauvegarde', 'Sauvegarde']]
+  },
+  corbeille: {
+    nom: 'Corbeille', defaut: 'corbeille',
+    vues: [['corbeille', 'Corbeille']]
   }
 };
 
@@ -10678,6 +10793,7 @@ PICTOS.note = '<path d="M5 4h10l4 4v12H5z"/><path d="M14 4v5h5M8.5 13h7M8.5 16.5
 PICTOS.sauvegarde = '<path d="M7 18.5a4 4 0 0 1-.6-8A6 6 0 0 1 18 9.5a4.5 4.5 0 0 1 0 9z"/>' +
   '<path d="M12 16v-5M9.6 13.4 12 11l2.4 2.4"/>';
 PICTOS.corbeille = '<path d="M4 7h16M9.5 7V4h5v3M6 7l1 13h10l1-13"/>';
+PICTOS.importer = '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/>';
 PICTOS.notes = PICTOS.note;
 /* « Jour non travaillé », dans la bulle de l'appui long. */
 PICTOS.pause = '<circle cx="12" cy="12" r="8.5"/><path d="M10 9v6M14 9v6"/>';
@@ -10863,13 +10979,6 @@ function ouvrirMenu() {
     fermerModale();
     A.parMenu = true;
     if (ou === 'reglages') { allerReglages(secReglagesDe(depuis)); return; }
-    /* Sauvegarde et Corbeille ont leur écran au lot (f) : en attendant, la
-       carte Sauvegarde des réglages, corbeille ouverte pour la seconde. */
-    if (ou === 'sauvegarde' || ou === 'corbeille') {
-      allerReglages('sauvegarde');
-      if (ou === 'corbeille' && $('#s-recup').hidden) $('#s-recuperer').click();
-      return;
-    }
     allerModule(ou);
   });
 }
@@ -17120,6 +17229,13 @@ function renderReglagesAlertes() {
   if ($('#r-cot')) $('#r-cot').value = (A.cfg && A.cfg.tauxCotisations != null) ? A.cfg.tauxCotisations : '';
   if ($('#r-imp')) $('#r-imp').value = (A.cfg && A.cfg.tauxImpot != null) ? A.cfg.tauxImpot : '';
   if ($('#r-base')) $('#r-base').value = (A.cfg && A.cfg.baseCotisations === 'brut') ? 'brut' : 'abattu';
+  /* L'impôt et ses tranches (lot f) : ils s'écrivaient dans Déclarations. La
+     base de l'impôt ne se changeait plus nulle part depuis le lot e. */
+  if ($('#r-baseimp')) $('#r-baseimp').value = (A.cfg && A.cfg.baseImpot === 'brut') ? 'brut' : 'abattu';
+  var tr = reglesTaux();
+  if ($('#r-cap')) $('#r-cap').value = tr.cap != null ? String(tr.cap).replace('.', ',') : '';
+  if ($('#r-t1')) $('#r-t1').value = String(tr.t1).replace('.', ',');
+  if ($('#r-t2')) $('#r-t2').value = String(tr.t2).replace('.', ',');
   if ($('#r-abv')) $('#r-abv').value = Math.round(((A.cfg && A.cfg.abattementVente != null) ? A.cfg.abattementVente : 0.71) * 100);
   if ($('#r-cfe')) $('#r-cfe').value = (A.cfg && A.cfg.cfeAnnuelle) || '';
   if ($('#r-cfeca')) $('#r-cfeca').value = (A.cfg && A.cfg.cfeCaRef) || '';
@@ -17139,6 +17255,12 @@ function brancherReglagesAlertes() {
     '#r-cot': function (v) { A.cfg.tauxCotisations = FIN.nb(v) || null; },
     '#r-imp': function (v) { A.cfg.tauxImpot = FIN.nb(v) || null; },
     '#r-base': function (v) { A.cfg.baseCotisations = v === 'brut' ? 'brut' : 'abattu'; },
+    '#r-baseimp': function (v) { A.cfg.baseImpot = v === 'brut' ? 'brut' : 'abattu'; },
+    /* Une capacité effacée veut dire « pas de capacité » : l'impôt ne
+       s'estime plus et Déclarations dit ce qui manque. */
+    '#r-cap': function (v) { A.cfg.impotCapacite = String(v).trim() === '' ? null : FIN.nb(v); },
+    '#r-t1': function (v) { A.cfg.impotTaux1 = String(v).trim() === '' ? null : FIN.nb(v); },
+    '#r-t2': function (v) { A.cfg.impotTaux2 = String(v).trim() === '' ? null : FIN.nb(v); },
     '#r-abv': function (v) { var ab = FIN.nb(v); A.cfg.abattementVente = (ab > 0 && ab < 100) ? ab / 100 : 0.71; },
     '#r-cfe': function (v) { A.cfg.cfeAnnuelle = FIN.nb(v) || null; },
     '#r-cfeca': function (v) { A.cfg.cfeCaRef = FIN.nb(v) || null; }
@@ -17662,7 +17784,7 @@ function oterBulleAuj() {
 var OUVRIR_AUJ = {
   fiche: function (id) { ouvrirChantier(id); },
   jour: function (ts) { ouvrirFicheJour(Number(ts)); },
-  sauvegarde: function () { allerReglages('sauvegarde'); },
+  sauvegarde: function () { allerModule('sauvegarde'); },
   stock: function () { allerModule('stock'); },
   vehicule: function () { allerModule('vehicule', 'echeancesv'); },
   charges: function () { allerModule('finances', 'charges'); },
@@ -17715,21 +17837,50 @@ function notes() {
 function noteParId(id) {
   return notes().filter(function (x) { return x.id === id; })[0] || null;
 }
-/* Les éléments cochés descendent en bas ; l'ordre de saisie est gardé dans la
+/* Les éléments à faire restent dans l'ordre de saisie ; les cochés se
+   replient en bas sous « N faits » (N2, lot f). L'ordre est gardé dans la
    base, de sorte qu'en décochant un élément il reprend sa place. */
-function itemsAffiches(n) {
-  var a = n.items || [];
-  return a.filter(function (x) { return !x.fait; }).concat(a.filter(function (x) { return x.fait; }));
+function itemsAFaire(n) { return (n.items || []).filter(function (x) { return !x.fait; }); }
+function itemsFaits(n) { return (n.items || []).filter(function (x) { return x.fait; }); }
+/* Les lignes non vides d'un élément : une ancienne note d'avant la 4.85 en
+   porte plusieurs dans un seul élément (remontée du lot 1). */
+function lignesItem(it) {
+  return String(it.texte || '').split('\n').map(function (x) { return x.trim(); })
+    .filter(function (x) { return x; });
+}
+function htmlItemNote(n, it) {
+  var ed = A.noteEdit && A.noteEdit.n === n.id && A.noteEdit.i === it.id;
+  var lignes = lignesItem(it);
+  var texte = !ed
+    ? '<button type="button" class="note-texte" data-nt-edit="' + esc(it.id) + '" title="Corriger">' +
+      esc(it.texte) + '</button>'
+    : String(it.texte || '').indexOf('\n') >= 0
+      ? '<textarea class="note-edit" id="nt-edit" rows="' + Math.max(2, String(it.texte).split('\n').length) +
+        '" aria-label="Corriger l’élément">' + esc(it.texte) + '</textarea>'
+      : '<input type="text" class="note-edit" id="nt-edit" autocomplete="off" enterkeyhint="done" ' +
+        'aria-label="Corriger l’élément" value="' + esc(it.texte) + '">';
+  return '<div class="note-i' + (it.fait ? ' fait' : '') + '" data-item-id="' + esc(it.id) + '">' +
+    '<input type="checkbox" data-nt-coche="' + esc(it.id) + '"' + (it.fait ? ' checked' : '') +
+    ' aria-label="Fait">' + texte +
+    '<button class="fermer" data-nt-supitem="' + esc(it.id) + '" title="Supprimer cet élément" ' +
+    'aria-label="Supprimer l’élément">×</button>' +
+    (lignes.length > 1 && !it.fait && !ed
+      ? '<span class="note-br"></span><button type="button" class="note-decoupe" data-nt-decoupe="' + esc(it.id) + '">' +
+        lignes.length + ' lignes : en faire ' + lignes.length + ' éléments</button>' : '') +
+    '</div>';
 }
 function renderNotes() {
   var z = $('#aj-notes'); if (!z) return;
+  /* Une correction en cours survit à un rendu venu d'ailleurs : ce qui est
+     tapé reste tapé. */
+  var tape = A.noteEdit && $('#nt-edit') ? $('#nt-edit').value : null;
   var mes = notes();
-  var reste = function (n) { return (n.items || []).filter(function (x) { return !x.fait; }).length; };
-  var af = mes.reduce(function (s, n) { return s + reste(n); }, 0);
+  A.notesFaits = A.notesFaits || {};
+  var af = mes.reduce(function (s, n) { return s + itemsAFaire(n).length; }, 0);
   z.innerHTML = '<h2 class="aj-sous">Mes notes' +
     (af ? ' <span class="aj-compte">' + af + ' à faire</span>' : '') + '</h2>' +
     mes.map(function (n) {
-      var r = reste(n);
+      var r = itemsAFaire(n).length, faits = itemsFaits(n);
       return '<div class="note-c" data-note-id="' + esc(n.id) + '" style="--c:' + esc(n.couleur || '#6F6A5C') + '">' +
         '<div class="note-t">' +
         '<button class="note-titre" data-note="' + esc(n.id) + '" title="Modifier la note">' +
@@ -17737,21 +17888,26 @@ function renderNotes() {
         '<small class="note-reste">' + ((n.items || []).length ? (r ? r + ' à faire' : 'tout est fait') : '') + '</small>' +
         '<button class="fermer" data-notesup="' + esc(n.id) + '" title="Supprimer cette note" ' +
         'aria-label="Supprimer la note">×</button></div>' +
-        itemsAffiches(n).map(function (it) {
-          return '<div class="note-i' + (it.fait ? ' fait' : '') + '">' +
-            '<input type="checkbox" data-nt-coche="' + esc(it.id) + '"' + (it.fait ? ' checked' : '') +
-            ' aria-label="Fait">' +
-            '<span class="note-texte">' + esc(it.texte) + '</span>' +
-            '<button class="fermer" data-nt-supitem="' + esc(it.id) + '" title="Supprimer cet élément" ' +
-            'aria-label="Supprimer l’élément">×</button></div>';
-        }).join('') +
+        itemsAFaire(n).map(function (it) { return htmlItemNote(n, it); }).join('') +
+        (faits.length
+          ? '<details class="note-faits" data-faits="' + esc(n.id) + '"' + (A.notesFaits[n.id] ? ' open' : '') + '>' +
+            '<summary>' + picto('chevron') + faits.length + ' fait' + (faits.length > 1 ? 's' : '') + '</summary>' +
+            faits.map(function (it) { return htmlItemNote(n, it); }).join('') + '</details>'
+          : '') +
         '<input type="text" class="note-ajout" data-nt-ajout="' + esc(n.id) + '" autocomplete="off" ' +
         'enterkeyhint="next" placeholder="ajouter…" aria-label="Ajouter à ' + esc(n.titre || 'la note') + '"></div>';
     }).join('') +
     (mes.length
-      ? '<p class="aj-aide">Nouvelle note : + ▸ Note.</p>'
+      ? '<p class="aj-aide">Un appui sur un élément le corrige ; Entrée ajoute et garde le clavier. ' +
+        'Nouvelle note : + ▸ Note.</p>'
       : '<div class="aj-zone aj-discrete"><p class="aj-vide">Le + en bas ▸ Note : pour vous écrire ce ' +
         'qu’il ne faut pas oublier — un chantier qui se prépare, un appel à passer.</p></div>');
+  var f = $('#nt-edit');
+  if (f) {
+    if (tape != null) f.value = tape;
+    f.focus();
+    try { f.selectionStart = f.selectionEnd = f.value.length; } catch (e) { }
+  } else A.noteEdit = null;
 }
 function ouvrirNote(id) {
   var l = notes();
@@ -17827,8 +17983,55 @@ function ajouterItemNote(champ) {
     n.items.push({ id: uid(), texte: t, fait: false });
   }, true);
 }
+/* Corriger un élément sur place (lot f) : un appui sur son texte. Entrée ou
+   la sortie du champ enregistre, Échap annule, un champ vidé garde l'ancien
+   texte. Rien ne se refait pendant la frappe : seul l'appui et la fin
+   redessinent. */
+function corrigerItemNote(nid, iid) {
+  finirCorrectionNote(true);
+  A.noteEdit = { n: nid, i: iid };
+  renderNotes();
+}
+/* À la sortie du champ, seule la ligne corrigée se redessine : l'appui en
+   cours ailleurs (une case, un ×) trouve encore son bouton. */
+function finirCorrectionNote(enregistrer, seuleLaLigne) {
+  var ed = A.noteEdit; if (!ed) return;
+  A.noteEdit = null;
+  var f = $('#nt-edit');
+  var n = noteParId(ed.n);
+  var it = n && (n.items || []).filter(function (x) { return x.id === ed.i; })[0];
+  var t = f ? f.value.replace(/^\s+|\s+$/g, '') : '';
+  var change = enregistrer && it && t && t !== it.texte;
+  if (change) it.texte = t;
+  var ligne = f && f.closest ? f.closest('.note-i') : null;
+  if (seuleLaLigne && ligne && n && it) {
+    ligne.outerHTML = htmlItemNote(n, it);
+  } else renderNotes();
+  if (change) sauverCfg();
+}
+/* « N lignes : en faire N éléments » : l'élément devient N éléments, à sa
+   place, dans l'ordre, lignes vides écartées. */
+function decouperItemNote(nid, iid) {
+  majNote(nid, function (n) {
+    var k = -1;
+    n.items.forEach(function (x, j) { if (x.id === iid) k = j; });
+    if (k < 0) return;
+    var l = lignesItem(n.items[k]);
+    if (l.length < 2) return;
+    n.items.splice.apply(n.items, [k, 1].concat(l.map(function (t) {
+      return { id: uid(), texte: t, fait: false };
+    })));
+  });
+}
 function brancherNotes() {
   $('#aj-notes').addEventListener('click', function (e) {
+    var ed = e.target.closest('[data-nt-edit]');
+    if (ed) { corrigerItemNote(ed.closest('[data-note-id]').dataset.noteId, ed.dataset.ntEdit); return; }
+    if (e.target.closest('#nt-edit') || e.target.closest('summary')) return;
+    /* Tout autre geste enregistre d'abord la correction en cours. */
+    finirCorrectionNote(true);
+    var dc = e.target.closest('[data-nt-decoupe]');
+    if (dc) { decouperItemNote(dc.closest('[data-note-id]').dataset.noteId, dc.dataset.ntDecoupe); return; }
     var sup = e.target.closest('[data-notesup]');
     if (sup) {
       var n = noteParId(sup.dataset.notesup);
@@ -17851,17 +18054,34 @@ function brancherNotes() {
   $('#aj-notes').addEventListener('change', function (e) {
     var c = e.target.closest('[data-nt-coche]'); if (!c) return;
     var carte = c.closest('[data-note-id]');
+    finirCorrectionNote(true);
     majNote(carte.dataset.noteId, function (nn) {
       nn.items.forEach(function (x) { if (x.id === c.dataset.ntCoche) x.fait = c.checked; });
     });
   });
-  /* Entrée crée l'élément et garde le champ ouvert pour le suivant. */
   $('#aj-notes').addEventListener('keydown', function (e) {
+    var ed = e.target.id === 'nt-edit' ? e.target : null;
+    if (ed) {
+      if (e.key === 'Escape' || e.key === 'Esc') { e.preventDefault(); finirCorrectionNote(false); return; }
+      /* Dans une zone de plusieurs lignes, Entrée va à la ligne. */
+      if (e.key === 'Enter' && ed.tagName !== 'TEXTAREA') { e.preventDefault(); finirCorrectionNote(true); }
+      return;
+    }
+    /* Entrée crée l'élément et garde le champ ouvert pour le suivant. */
     var c = e.target.closest ? e.target.closest('[data-nt-ajout]') : null;
     if (!c || e.key !== 'Enter') return;
     e.preventDefault();
     ajouterItemNote(c);
   });
+  $('#aj-notes').addEventListener('focusout', function (e) {
+    if (e.target.id === 'nt-edit' && A.noteEdit) finirCorrectionNote(true, true);
+  });
+  /* « toggle » ne remonte pas : on l'écoute à la descente. Déplié, le pli des
+     faits le reste tant que l'application est ouverte. */
+  $('#aj-notes').addEventListener('toggle', function (e) {
+    var d = e.target.closest ? e.target.closest('[data-faits]') : null;
+    if (d) { A.notesFaits = A.notesFaits || {}; A.notesFaits[d.dataset.faits] = d.open; }
+  }, true);
 }
 /* ==================================================== FINANCES ET DÉPENSES */
 var FIN = window.BCF;
@@ -21979,7 +22199,12 @@ function reglesTaux() {
   var c = A.cfg || {};
   return { cot: FIN.nb(c.tauxCotisations), imp: FIN.nb(c.tauxImpot),
     base: c.baseCotisations === 'brut' ? 'brut' : 'abattu',
-    ab: FIN.arr((c.abattementVente != null ? FIN.nb(c.abattementVente) : 0.71) * 100, 4) };
+    ab: FIN.arr((c.abattementVente != null ? FIN.nb(c.abattementVente) : 0.71) * 100, 4),
+    /* Les tranches de l'impôt (lot f) : la capacité n'a pas de valeur par
+       défaut, les deux taux celles d'impotEstime(). */
+    cap: c.impotCapacite != null && c.impotCapacite !== '' ? FIN.nb(c.impotCapacite) : null,
+    t1: c.impotTaux1 != null ? FIN.nb(c.impotTaux1) : 11,
+    t2: c.impotTaux2 != null ? FIN.nb(c.impotTaux2) : 30 };
 }
 function etatEssai(e) {
   var r = reglesTaux(), s = { regle: r };
@@ -21994,20 +22219,26 @@ function ecartsEssai(e, cles) {
 function poserEssai(valeurs, cles) {
   var e = {};
   cles.forEach(function (k) {
-    e[k] = k === 'base' ? (valeurs.base === 'brut' ? 'brut' : 'abattu') : FIN.nb(valeurs[k]);
+    if (k === 'base') e[k] = valeurs.base === 'brut' ? 'brut' : 'abattu';
+    /* Une capacité effacée, c'est « pas de capacité » : l'impôt ne s'estime
+       plus, comme dans les réglages. */
+    else if (k === 'cap') e[k] = String(valeurs.cap == null ? '' : valeurs.cap).trim() === '' ? null : FIN.nb(valeurs.cap);
+    else e[k] = FIN.nb(valeurs[k]);
   });
   return ecartsEssai(e, cles).length ? e : null;
 }
-var NOMS_ESSAI = { cot: 'Cotisations', imp: 'Impôt', base: 'Appliqués sur', ab: 'Abattement vente' };
+var NOMS_ESSAI = { cot: 'Cotisations', imp: 'Impôt', base: 'Appliqués sur', ab: 'Abattement vente',
+  cap: 'Reste dans la tranche', t1: 'Taux de la tranche', t2: 'Taux au-delà' };
 function motTauxSim(v) { return v ? String(v).replace('.', ',') + ' %' : 'aucun taux'; }
 function motBaseSim(b) { return b === 'brut' ? 'le chiffre d’affaires brut' : 'le montant après abattement'; }
+function motCapacite(v) { return v == null ? 'à renseigner' : eur(v); }
 /* « attr » nomme les lignes de chaque écran : data-simessai (Année),
    data-declessai (Déclarations), data-hypessai (Rentabilité). */
 function htmlEssais(e, cles, attr) {
   var s = etatEssai(e), ecarts = ecartsEssai(e, cles);
   if (!ecarts.length) return '';
   return '<div class="sim-essais">' + ecarts.map(function (k) {
-    var mot = k === 'base' ? motBaseSim : motTauxSim;
+    var mot = k === 'base' ? motBaseSim : k === 'cap' ? motCapacite : motTauxSim;
     return '<div class="sim-essai" ' + attr + '="' + k + '"><span><small>' + NOMS_ESSAI[k] + '</small>' +
       '<b>Essai : ' + esc(mot(s[k])) + '</b> · vos réglages : ' + esc(mot(s.regle[k])) + '</span></div>';
   }).join('') +
@@ -22040,10 +22271,11 @@ function htmlEssaisSimulation() {
   return h ? h.replace('<div class="sim-essais">', '<div class="sim-essais" id="sim-essais">') : '';
 }
 
-/* Les cases de cotisations de Déclarations (lot e) : le taux et sa base. */
-var CLES_DECL = ['cot', 'base'];
-function essayerDeclaration(cot, base) {
-  A.essaiDecl = poserEssai({ cot: cot, base: base }, CLES_DECL);
+/* Les cases de Déclarations : le taux de cotisations et sa base (lot e),
+   les tranches de l'impôt (lot f, qui les a rangées dans Réglages). */
+var CLES_DECL = ['cot', 'base', 'cap', 't1', 't2'];
+function essayerDeclaration(valeurs) {
+  A.essaiDecl = poserEssai(valeurs, CLES_DECL);
   renderAnalyses();
 }
 function htmlSimulation(sim) {
@@ -22149,21 +22381,19 @@ function htmlDeclarations() {
      retenue, c'est lui faire lire un nombre dont il ignore l'assiette. */
   var brut = ess.base === 'brut';
   var baseCot = brut ? caAn.total : caAn.totalApres;
-  var imp = FIN.impotEstime(caAn.totalApres, A.cfg);
+  /* Les tranches aussi sont un essai (lot f) : elles se règlent dans
+     Réglages ▸ Financier. Le versement libératoire est parti le 10/12 (il
+     n'existe pas à la MSA) : l'impôt s'estime toujours au barème. */
+  var imp = FIN.impotEstime(caAn.totalApres,
+    { impotCapacite: ess.cap, impotTaux1: ess.t1, impotTaux2: ess.t2 });
   var cot = FIN.arr(baseCot * tCot / 100, 2);
   var virg = function (x) { return esc(String(x).replace('.', ',')); };
-  var vlCoche = A.cfg.vlDepuis != null && A.cfg.vlDepuis !== '';
-  var vlTaux = FIN.versementLiberatoire(caAn, A.cfg);
-  var vl = FIN.vlApplicable(A.cfg, an) ? vlTaux : null;
-  var impTotal = vl ? vl.total : imp.total;
+  var impTotal = imp.total;
   h += '<div class="carte"><h2>Cotisations et impôt — année ' + an + '</h2>' +
     '<p class="muted" style="font-size:12px;margin:0 0 10px">' +
-    (vl
-      ? 'Une estimation avec vos taux. En ' + an + ', l’impôt passe au versement libératoire : un ' +
-        'pourcentage du chiffre d’affaires brut (' + eur(caAn.total) + '), sans abattement ni tranche.'
-      : 'Une estimation avec vos taux, sur la base après abattement (' + eur(caAn.totalApres) + '). ' +
-        'Si d’autres revenus du foyer consomment déjà la tranche à 0 %, cette base entre directement ' +
-        'dans celle à ' + virg(imp.t1) + ' %.') +
+    'Une estimation avec vos taux, sur la base après abattement (' + eur(caAn.totalApres) + '). ' +
+    'Si d’autres revenus du foyer consomment déjà la tranche à 0 %, cette base entre directement ' +
+    'dans celle à ' + virg(imp.t1) + ' %.' +
     ' Rien d’officiel : ni la MSA, ni les impôts, ni un comptable.</p>' +
     '<div class="grille g2">' +
     '<div class="champ"><label class="eyebrow" for="decl-cot">Cotisations (%)</label>' +
@@ -22174,8 +22404,6 @@ function htmlDeclarations() {
     '<option value="abattu"' + (brut ? '' : ' selected') + '>montant après abattement</option>' +
     '<option value="brut"' + (brut ? ' selected' : '') + '>chiffre d’affaires brut</option>' +
     '</select></div>' +
-    /* Les champs du barème restent là même au versement libératoire : ils
-       servent aux années d'avant, qu'on relit en changeant d'année. */
     '<div class="champ"><label class="eyebrow" for="decl-cap">Reste dans la tranche (€)</label>' +
     '<input type="text" id="decl-cap" inputmode="decimal" placeholder="à renseigner" value="' +
     (imp.capacite != null ? imp.capacite : '') + '"></div>' +
@@ -22185,33 +22413,19 @@ function htmlDeclarations() {
     '<input type="text" id="decl-t2" inputmode="decimal" value="' + virg(imp.t2) + '"></div>' +
     '</div>' +
     htmlEssais(A.essaiDecl, CLES_DECL, 'data-declessai') +
-    '<label class="ligne-check" style="display:flex;align-items:center;gap:8px;font-size:13.5px;' +
-    'margin:4px 0 8px"><input type="checkbox" id="decl-vl"' + (vlCoche ? ' checked' : '') + '> ' +
-    'Versement libératoire</label>' +
-    (vlCoche ? '<div class="grille g3">' +
-      '<div class="champ"><label class="eyebrow" for="decl-vl-an">À partir de</label>' +
-      '<input type="text" id="decl-vl-an" inputmode="numeric" value="' + esc(String(A.cfg.vlDepuis)) + '"></div>' +
-      '<div class="champ"><label class="eyebrow" for="decl-vl-tp">Prestations (%)</label>' +
-      '<input type="text" id="decl-vl-tp" inputmode="decimal" value="' + virg(vlTaux.tauxPresta) + '"></div>' +
-      '<div class="champ"><label class="eyebrow" for="decl-vl-tv">Ventes (%)</label>' +
-      '<input type="text" id="decl-vl-tv" inputmode="decimal" value="' + virg(vlTaux.tauxVente) + '"></div>' +
-      '</div>' : '') +
     '<div class="kpi" style="margin-top:4px">' +
     '<div class="carte2"><b class="num">' + (tCot ? eur(cot) : '—') + '</b><small>cotisations sur ' +
     eur(baseCot) + '</small></div>' +
     '<div class="carte2" id="decl-impot"><b class="num">' + (impTotal != null ? eur(impTotal) : '—') +
-    '</b><small>' + (vl ? 'versement libératoire' : 'impôt estimé') + '</small></div>' +
+    '</b><small>impôt estimé</small></div>' +
     '<div class="carte2"><b class="num">' + eur(FIN.arr((tCot ? cot : 0) + (impTotal || 0), 2)) +
     '</b><small>ensemble</small></div></div>' +
-    (vl
-      ? '<p class="muted" style="font-size:11.5px;margin:9px 0 0">Dont ' + eur(vl.prestation) +
-        ' sur les prestations à ' + virg(vl.tauxPresta) + ' % et ' + eur(vl.vente) +
-        ' sur les ventes à ' + virg(vl.tauxVente) + ' %.</p>'
-      : imp.total == null
-        ? '<p class="muted" style="font-size:11.5px;margin:9px 0 0">Indiquez ce qu’il reste dans la ' +
-          'tranche à ' + virg(imp.t1) + ' % : sans ce nombre, l’impôt ne s’estime pas.</p>'
-        : imp.base2 ? '<p class="muted" style="font-size:11.5px;margin:9px 0 0">Dont ' + eur(imp.base1) +
-          ' à ' + virg(imp.t1) + ' % et ' + eur(imp.base2) + ' à ' + virg(imp.t2) + ' %.</p>' : '') +
+    (imp.total == null
+      ? '<p class="muted" style="font-size:11.5px;margin:9px 0 0">Indiquez ce qu’il reste dans la ' +
+        'tranche à ' + virg(imp.t1) + ' % dans <button type="button" class="lien-regl" data-versregl="fin">' +
+        'Réglages ▸ Financier</button> : sans ce nombre, l’impôt ne s’estime pas.</p>'
+      : imp.base2 ? '<p class="muted" style="font-size:11.5px;margin:9px 0 0">Dont ' + eur(imp.base1) +
+        ' à ' + virg(imp.t1) + ' % et ' + eur(imp.base2) + ' à ' + virg(imp.t2) + ' %.</p>' : '') +
     '</div>';
 
   /* Le suivi. « Payé » était faux pour la TVA : il ne la paie pas, il la
@@ -23764,7 +23978,7 @@ else init();
 (function () {
 'use strict';
 
-var VERSION = '4.97.0-20261210-1200';
+var VERSION = '4.98.0-20261210-1800';
 var $ = function (s) { return document.querySelector(s); };
 function toast(m) { if (window.BCUI && window.BCUI.toast) window.BCUI.toast(m); }
 

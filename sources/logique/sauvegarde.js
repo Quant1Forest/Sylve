@@ -5,7 +5,8 @@
 'use strict';
 
 var JOUR = 86400000;
-var MAX_INSTANTANES = 7;      // une semaine de photos quotidiennes
+var MAX_INSTANTANES = 7;      // sept copies, une toutes les deux semaines (lot f)
+var JOURS_ENTRE_COPIES = 14;  // « toutes les deux semaines » (10/12)
 var JOURS_POUBELLE = 30;      // délai avant effacement réel
 /* Le chemin que disent les confirmations de suppression : un seul texte, pour
    qu'un déplacement de la corbeille ne laisse pas neuf messages faux. */
@@ -26,6 +27,19 @@ function rotation(cles, max) {
   var s = cles.filter(function (k) { return k.indexOf('bordcub.snap.') === 0; }).sort();
   var trop = s.length - (max || MAX_INSTANTANES);
   return trop > 0 ? s.slice(0, trop) : [];
+}
+
+/* Une copie automatique est due quand la plus récente a quatorze jours ou
+   plus, comptés en cases du calendrier (la clé porte le jour local), ou
+   qu'il n'y en a aucune. */
+function copieDue(cles, maintenant, jours) {
+  var s = cles.filter(function (k) { return k.indexOf('bordcub.snap.') === 0; }).sort();
+  if (!s.length) return true;
+  var d = s[s.length - 1].slice('bordcub.snap.'.length).split('-');
+  var derniere = new Date(+d[0], +d[1] - 1, +d[2]).getTime();
+  var n = new Date(maintenant);
+  var auj = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
+  return Math.round((auj - derniere) / JOUR) >= (jours == null ? JOURS_ENTRE_COPIES : jours);
 }
 
 /* Entrées de corbeille dont le délai est écoulé. entrees : [{cle, suppr}] */
@@ -132,6 +146,7 @@ function octets(n) {
 
 window.BCB = {
   JOUR: JOUR, MAX_INSTANTANES: MAX_INSTANTANES, JOURS_POUBELLE: JOURS_POUBELLE,
+  JOURS_ENTRE_COPIES: JOURS_ENTRE_COPIES, copieDue: copieDue,
   CHEMIN_CORBEILLE: CHEMIN_CORBEILLE,
   jour: jour, cleInstantane: cleInstantane, clePoubelle: clePoubelle,
   rotation: rotation, aPurger: aPurger,

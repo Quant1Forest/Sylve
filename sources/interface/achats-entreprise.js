@@ -227,6 +227,13 @@ function renderReglagesAlertes() {
   if ($('#r-cot')) $('#r-cot').value = (A.cfg && A.cfg.tauxCotisations != null) ? A.cfg.tauxCotisations : '';
   if ($('#r-imp')) $('#r-imp').value = (A.cfg && A.cfg.tauxImpot != null) ? A.cfg.tauxImpot : '';
   if ($('#r-base')) $('#r-base').value = (A.cfg && A.cfg.baseCotisations === 'brut') ? 'brut' : 'abattu';
+  /* L'impôt et ses tranches (lot f) : ils s'écrivaient dans Déclarations. La
+     base de l'impôt ne se changeait plus nulle part depuis le lot e. */
+  if ($('#r-baseimp')) $('#r-baseimp').value = (A.cfg && A.cfg.baseImpot === 'brut') ? 'brut' : 'abattu';
+  var tr = reglesTaux();
+  if ($('#r-cap')) $('#r-cap').value = tr.cap != null ? String(tr.cap).replace('.', ',') : '';
+  if ($('#r-t1')) $('#r-t1').value = String(tr.t1).replace('.', ',');
+  if ($('#r-t2')) $('#r-t2').value = String(tr.t2).replace('.', ',');
   if ($('#r-abv')) $('#r-abv').value = Math.round(((A.cfg && A.cfg.abattementVente != null) ? A.cfg.abattementVente : 0.71) * 100);
   if ($('#r-cfe')) $('#r-cfe').value = (A.cfg && A.cfg.cfeAnnuelle) || '';
   if ($('#r-cfeca')) $('#r-cfeca').value = (A.cfg && A.cfg.cfeCaRef) || '';
@@ -246,6 +253,12 @@ function brancherReglagesAlertes() {
     '#r-cot': function (v) { A.cfg.tauxCotisations = FIN.nb(v) || null; },
     '#r-imp': function (v) { A.cfg.tauxImpot = FIN.nb(v) || null; },
     '#r-base': function (v) { A.cfg.baseCotisations = v === 'brut' ? 'brut' : 'abattu'; },
+    '#r-baseimp': function (v) { A.cfg.baseImpot = v === 'brut' ? 'brut' : 'abattu'; },
+    /* Une capacité effacée veut dire « pas de capacité » : l'impôt ne
+       s'estime plus et Déclarations dit ce qui manque. */
+    '#r-cap': function (v) { A.cfg.impotCapacite = String(v).trim() === '' ? null : FIN.nb(v); },
+    '#r-t1': function (v) { A.cfg.impotTaux1 = String(v).trim() === '' ? null : FIN.nb(v); },
+    '#r-t2': function (v) { A.cfg.impotTaux2 = String(v).trim() === '' ? null : FIN.nb(v); },
     '#r-abv': function (v) { var ab = FIN.nb(v); A.cfg.abattementVente = (ab > 0 && ab < 100) ? ab / 100 : 0.71; },
     '#r-cfe': function (v) { A.cfg.cfeAnnuelle = FIN.nb(v) || null; },
     '#r-cfeca': function (v) { A.cfg.cfeCaRef = FIN.nb(v) || null; }

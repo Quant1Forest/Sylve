@@ -36,7 +36,11 @@ const ATTENDUS = ['+ depense › trois lignes, Autre ouvert', 'argent › année
   /* Lot e : le stock en cartes, ses trois sous-pastilles, Compter et l'essai des Hypothèses. */
   'stock › inventaire, cartes et à recommander', 'fiche › produit du stock',
   'stock › entrées/sorties › achats', 'stock › entrées/sorties › sorties', 'stock › entrées/sorties › pertes',
-  'stock › compter, écarts affichés', 'stock › hypothèses, un essai tapé', 'stock › rentabilité, une ligne d’essai'];
+  'stock › compter, écarts affichés', 'stock › hypothèses, un essai tapé', 'stock › rentabilité, une ligne d’essai',
+  /* Lot f : Mes notes et ses trois gestes, Sauvegarde, Corbeille, Financier, l'essai des tranches. */
+  'notes › faits dépliés et découpe proposée', 'notes › un élément en correction',
+  'sauvegarde › état en rouge, copies dépliées', 'corbeille › avec un élément',
+  'réglages › entreprise, financier et tranches', 'argent › déclarations, une tranche en essai'];
 
 function trouverChrome() {
   const candidats = [
@@ -119,7 +123,10 @@ function graine() {
     cfg: { heuresJour: 8, journeesMigrees: true, officeDepuis: maintenant - 10 * JOUR,
       notes: [{ id: 'n1', titre: 'Chantiers à préparer avant la reprise des plantations d’automne', couleur: '#1F5FA9',
         items: [{ id: 'i1', texte: 'Rappeler le gestionnaire de la Coopérative forestière du Haut-Pays', fait: false },
-          { id: 'i2', texte: 'Commander les protections gaines ventilées', fait: true }] }] }
+          { id: 'i2', texte: 'Commander les protections gaines ventilées', fait: true },
+          /* Lot f : un élément de plusieurs lignes, comme une note d'avant la 4.85. */
+          { id: 'i3', texte: 'Coopérative forestière du Haut-Pays\nGroupement forestier des Trois Vallées\nPépinières réunies', fait: false }] },
+        { id: 'n2', titre: 'À jeter', couleur: '#6F6A5C', items: [] }] }
   };
 }
 
@@ -129,6 +136,14 @@ function parcours() {
   const relevés = [], erreurs = [];
   window.addEventListener('error', function (e) { erreurs.push(String(e.message)); });
   const pause = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  /* Ce qui passe par le stockage (corbeille, copies) arrive quand il arrive :
+     une pause fixe faisait sauter ces écrans selon la charge du poste (lot f).
+     On sonde, avec un plafond. */
+  const jusqua = async function (cond, plafond) {
+    const fin = Date.now() + (plafond || 4000);
+    while (!cond() && Date.now() < fin) await pause(50);
+    return cond();
+  };
   const $ = function (s) { return document.querySelector(s); };
   const liste = function (s, cle) {
     return [].map.call(document.querySelectorAll(s), function (b) { return b.dataset[cle]; });
@@ -448,6 +463,57 @@ function parcours() {
           if ($('#rev-essais [data-hypessai]')) mesurer('stock › rentabilité, une ligne d’essai');
         }
       }
+    }
+    /* Lot f : Mes notes (pli des faits, découpe, correction), Sauvegarde,
+       Corbeille, Réglages ▸ Financier et l'essai des tranches. Un bloc à lui :
+       ses noms ne heurtent pas ceux des parcours d'avant. */
+    {
+    window.confirm = function () { return true; };
+    $('#b-menu').click(); await pause(200);
+    const mn = $('#modale [data-menu="notes"]');
+    if (mn) {
+      mn.click(); await pause(450);
+      [].forEach.call(document.querySelectorAll('#aj-notes details'), function (d) { d.open = true; });
+      await pause(150);
+      if ($('#aj-notes details[open] .note-i') && $('[data-nt-decoupe]')) mesurer('notes › faits dépliés et découpe proposée');
+      const ed = $('[data-nt-edit="i3"]');
+      if (ed) {
+        ed.click(); await pause(300);
+        if ($('#nt-edit')) mesurer('notes › un élément en correction');
+        const f = $('#nt-edit');
+        if (f) { f.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await pause(200); }
+      }
+      const sup = $('[data-notesup="n2"]');
+      if (sup) { sup.click(); await jusqua(function () { return !$('[data-notesup="n2"]'); }); }
+    }
+    $('#b-menu').click(); await pause(200);
+    const ms = $('#modale [data-menu="sauvegarde"]');
+    if (ms) {
+      ms.click(); await pause(600);
+      const pli = $('#s-copies'); if (pli) { pli.open = true; await pause(300); }
+      if (await jusqua(function () { return $('#s-etat .sv-vieux') && $('#s-copies-liste [data-instantane]'); })) mesurer('sauvegarde › état en rouge, copies dépliées');
+      const vc = $('#s-vers-corbeille');
+      if (vc) { vc.click(); if (await jusqua(function () { return $('#s-recup [data-repecher]'); })) mesurer('corbeille › avec un élément'); }
+    }
+    $('#b-menu').click(); await pause(200);
+    const mr = $('#modale [data-menu="reglages"]');
+    if (mr) {
+      mr.click(); await pause(400);
+      const ent = $('[data-regl="ent"]'); if (ent) { ent.click(); await pause(300); }
+      if ($('#r-cap') && $('#r-baseimp') && $('#c-marque') && !$('#c-marque').hidden) mesurer('réglages › entreprise, financier et tranches');
+    }
+    $('#barre [data-barre="argent"]').click(); await pause(400);
+    const an2 = $('#onglets [data-vue="analyses"]');
+    if (an2) {
+      an2.click(); await pause(350);
+      const dc = $('#ana-onglets [data-ana="declarations"]');
+      if (dc) {
+        dc.click(); await pause(350);
+        const cap = $('#decl-cap');
+        if (cap) { cap.value = '12345'; cap.dispatchEvent(new Event('change', { bubbles: true })); await pause(400); }
+        if ($('[data-declessai="cap"]')) mesurer('argent › déclarations, une tranche en essai');
+      }
+    }
     }
     parent.postMessage({ releves: relevés, erreurs: erreurs }, '*');
   })();

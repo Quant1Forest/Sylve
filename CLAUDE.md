@@ -4,7 +4,7 @@ Application de gestion pour un entrepreneur de travaux forestiers. Un seul
 fichier HTML servi, recollé depuis `sources/` sans rien transformer ; aucune
 dépendance, tout fonctionne hors ligne.
 
-Version courante : **4.97.0-20261210-1200**
+Version courante : **4.98.0-20261210-1800**
 
 ---
 
@@ -76,7 +76,7 @@ npm run controle -- --dates   # en plus : les scénarios du temps au 1er et au d
 
 Doit afficher **« index.html fabriqué »**, puis **« Bon pour livraison »**,
 puis **« le service worker tient »** (33 vérifications), puis la suite au
-vert — 3310 à ce jour — puis **« largeur : … aucune page plus large que l’écran »** (mesure dans un vrai Chrome à 320 et 360 px, `outils/largeur.js` ; sans Chrome elle le dit et passe), puis **« Sylve.html est conforme »**.
+vert — 3412 à ce jour — puis **« largeur : … aucune page plus large que l’écran »** (mesure dans un vrai Chrome à 320 et 360 px, `outils/largeur.js` ; sans Chrome elle le dit et passe), puis **« Sylve.html est conforme »**.
 
 Compter **trois à six minutes** : 187 à 260 s aux lots 4b, 5b et c1, 342 s au lot d2 (selon la charge du poste ;
 17 minutes avant, en séquentiel). **Avec `--dates`, sept à dix minutes** : les scénarios du
@@ -207,7 +207,7 @@ Débordements à connaître : `prix-de-revient.js` finit par les réglages
 Chantiers, Veille et Démarrage, puis l'appel d'`init` ; `carte.js` par les
 fenêtres « numéro de facture » et « motif de refus ».
 
-**La navigation (lots 5a, 5b, 5b2, 5b3, c1, c2, b1, b2, r1, r1b, r2, d1, d2 et e, 4.86.0 à 4.97.0)** — détail dans
+**La navigation (lots 5a, 5b, 5b2, 5b3, c1, c2, b1, b2, r1, r1b, r2, d1, d2, e et f, 4.86.0 à 4.98.0)** — détail dans
 `docs/design-navigation.md`, *Le cadre du lot 5a*, *L'écran Aujourd'hui* et *Aujourd'hui allégé* :
 
 - Démarrage → **Aujourd'hui** (vue `accueil`) : saisie · En retard · Chantiers
@@ -234,6 +234,7 @@ fenêtres « numéro de facture » et « motif de refus ».
 - **d1 (Argent, 4.95.0)** : pastilles Mois · TVA · Dépenses · Année, vues `finances` · `tva` · `depenses` · `analyses` (les clés d'avant). **Mois** a son mois à lui (`A.moisArgent`, ‹ ›), ne touche pas `A.periode` ; TVA, Dépenses et Année partagent `A.periode` par trois jeux de sélecteurs (`fi-*`, `dep-*`, `an-*`). La vue `charges` n'existe plus : `VUES_DEPLACEES` (`navigation.js`) la mène à `depenses`, défilée au bloc `#dep-charges` (`aller()` s'en charge). Supprimer d'une dépense ou d'une charge : dans sa fenêtre (`#dp-sup`, `#cg-sup`). Les cumuls de l'ancien carnet : `htmlCumulsCarnet()`, dans Année ▸ Vue d'ensemble (pli `an-cumuls`, `#carnet-totaux`). Plis d'Argent : `pliArgent`, ouverts gardés dans `A.agPlis`. Preuve bloc par bloc : `docs/inventaire-ecrans.md`, *Où sont allés les blocs de Finances*. Dans les tests, `defile(t)` dit ce qui a été amené en vue ; `BCUI._allerModule`.
 - **d2 (feuille Dépense, 4.96.0)** : `ouvrirDepense` (`finances.js`) = « Comme la dernière » (`#dp-comme`, `derniereDepense`) · Quand, où (fournisseur proposé, `#dp-fours`) · Le ticket (une carte `.dp-l` par ligne : puces `data-dlpuce` de `PUCES_DEP`, « Autre… » `data-dlautre` → liste `data-dlsel`, TVA en boutons `data-dltx`, bloqués par `tauxFigeDep`) · Pour s'y retrouver · pied fixe (`#dp-apercu`, `data-dp`). La catégorie et le taux vivent dans `depLignes`, pas dans le formulaire ; la frappe ne refait rien, catégorie ou taux ne refont que leur ligne (`renderLigneDep`). Enregistrer repart de la ligne d'origine (`ligneDepEcrite`) : une dépense rouverte sans rien toucher ressort identique. **Simulateur d'Année** : un essai (`A.essaiSim`, `etatSimulation`), effacé par `aller()`. **Barres mois par mois** : `recettesParMois` et `encaissementsParMois` hors débours. Détail : `docs/finances-tva.md`, *La feuille Dépense*. Dans les tests : `categorieDep(t, i, code)`, `plusDepense(t)`, `piedDep(t, 'ttc')`.
 - **e (Stock, 4.97.0)** : Inventaire en cartes (`carteProduit`, `htmlTroisStock` : en stock · dont réservé · disponible, `data-st`), « Si les devis en attente sont signés » (`stockPrevu`), À recommander en haut (`ST.aRecommander`, raison dite) ; Entrées/sorties en trois sous-pastilles (`A.mvt` : achats · sorties groupées par état · pertes) ; **Compter le stock** (`ouvrirCompter`) : un manque = perte `ecart: 'manque'`, un surplus = `ecart: 'surplus'` indexé en entrée `recup` au coût moyen, sans dépense. `majChantier` refait l'index du stock quand le statut change (S1). **Un taux ne change que depuis Réglages** : simulateur, Déclarations (`A.essaiDecl`) et Hypothèses (`A.essaiHyp`, lu par `fiscStock`) sont des essais (`etatEssai`, `poserEssai`, `htmlEssais` dans `analyses.js`) ; Réglages ▸ Financier : une case = une valeur (`ECRIT_FISC`), remplies à chaque ouverture, plus `#r-base`. Détail : `docs/stock.md`, *L'inventaire en cartes* ; `docs/finances-tva.md`, *Un taux ne change que depuis Réglages*. Dans les tests : `carteStock(t, nom)`, `chiffreStock(t, nom, 'dispo')`, `BCUI._fiscStock()`.
+- **f (Mes notes, Sauvegarde, Corbeille, 4.98.0)** : Mes notes = faits repliés sous « N faits » (`A.notesFaits`), un appui corrige (`#nt-edit`, `A.noteEdit`, `finirCorrectionNote` ; `aller()` enregistre en quittant), « N lignes : en faire N éléments » (`decouperItemNote`). **Sauvegarde** et **Corbeille** sont des modules à eux (`vue-sauvegarde`, `vue-corbeille`) ; `allerReglages('sauvegarde')` y mène ; copies automatiques dans Sauvegarde, **toutes les deux semaines** (`B.copieDue`, `JOURS_ENTRE_COPIES` = 14, les 7 dernières). Réglages : Mon entreprise en tête d'Entreprise, remise à zéro dans Cubage. Réglages ▸ Financier : « Impôt calculé sur » (`#r-baseimp`) et les tranches (`#r-cap`, `#r-t1`, `#r-t2`) ; Déclarations les essaie (`cap`, `t1`, `t2` dans `A.essaiDecl`). **Versement libératoire retiré** (MSA, 10/12) : ses valeurs `vl*` restent en base, jamais lues. Détail : `docs/design-navigation.md`, *Mes notes, Sauvegarde et Corbeille* ; `docs/finances-tva.md`.
 
 ---
 
@@ -344,8 +345,6 @@ mention d'un autre fichier.
 - La boucle estimation → chantier → agenda : « pour la toute fin ».
 - La revue de Calendrier et Rendements : jamais parcourus avec lui.
 - Le nom du classement dans les exports (« Class. Comt ») : lui demander.
-- Le versement libératoire : son droit à l'option n'est pas vérifié, il devait
-  appeler la MSA.
 - La CFE n'est pas calculée.
 - Une ligne groupée qui mêlerait deux familles de travaux : à rouvrir si le cas
   arrive.

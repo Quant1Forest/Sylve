@@ -122,11 +122,16 @@ function sansPhotos(piles) {
     return c;
   });
 }
+/* Une copie toutes les deux semaines, plus chaque jour (lot f) : « j'ai pas
+   des choses à changer tous les jours… ça fait plein de sauvegardes
+   inutiles. » La plus récente décide ; sans copie, on en fait une. */
 function instantaneDuJour() {
   var cle = B.cleInstantane(Date.now());
-  return Store.get(cle).then(function (v) {
-    /* Une entreprise sans cubage a autant besoin de sa copie du jour qu'une
-       autre : le critère est d'avoir des données, pas d'avoir des bordereaux. */
+  return Store.keys().then(function (ks) {
+    return B.copieDue(ks, Date.now()) ? Store.get(cle) : true;
+  }).then(function (v) {
+    /* Une entreprise sans cubage a autant besoin de sa copie qu'une autre :
+       le critère est d'avoir des données, pas d'avoir des bordereaux. */
     if (v || !aDesDonnees()) return;
     return tousLesBordereaux().then(function (bs) {
       if (!aDesDonnees()) return;
@@ -530,33 +535,70 @@ function tableauSorties() {
     }).join('') + '</tbody></table></div></div>';
 }
 
+/* ☰ ▸ Sauvegarde (lot f) : un écran à elle, sorti des Réglages. Appelée
+   après chaque copie, suppression ou restauration : l'état, le compte de la
+   corbeille et les copies automatiques suivent. */
 function renderSauvegarde() {
   var e = $('#s-etat'); if (!e) return;
   var c = contenuSauvegarde();
   var q = B.depuisQuand(A.export, Date.now());
   var vieux = c.length && B.sauvegardeAncienne(A.export, Date.now());
-  e.style.color = '';
   e.innerHTML = !c.length
     ? 'Rien à sauvegarder pour l’instant.'
-    : '<b' + (vieux ? ' style="color:#B4231F"' : '') + '>' +
+    : '<b' + (vieux ? ' class="sv-vieux"' : '') + '>' +
       (q ? 'Dernière sauvegarde ' + esc(q) + '.' : 'Aucune sauvegarde n’est jamais sortie de ce téléphone.') +
       '</b>' +
-      (vieux ? ' Vos données ne vivent qu’ici : une copie ailleurs, et vous ne risquez plus rien.' : '') +
-      '<br><span style="font-size:12px">Le fichier emportera ' + esc(listerContenu(c)) + '.</span>';
-  if (!$('#s-recup').hidden) renderRecup();
+      (vieux ? '<small>Vos données ne vivent qu’ici : une copie ailleurs, et vous ne risquez plus rien.</small>' : '') +
+      '<small>Le fichier emportera ' + esc(listerContenu(c)) + '.</small>';
+  $('#s-tout').innerHTML = picto('sauvegarde') + 'Tout sauvegarder';
+  $$('#vue-sauvegarde [data-pic]').forEach(function (x) {
+    if (!x.firstChild) x.innerHTML = picto(x.dataset.pic);
+  });
+  corbeille().then(function (pou) {
+    var z = $('#s-corb-compte'); if (!z) return;
+    z.textContent = (pou.length ? pou.length + ' élément' + (pou.length > 1 ? 's' : '') : 'vide') +
+      ' · ce que vous supprimez y reste ' + B.JOURS_POUBELLE + ' jours';
+  });
+  renderCopies();
+  if (A.vue === 'corbeille') renderRecup();
   /* La ligne « Sauvegarde à faire » d'Aujourd'hui tombe dès la copie faite. */
   renderAujourdhui();
 }
 
+/* Les copies automatiques, une toutes les deux semaines (lot f). Elles
+   vivaient sous la corbeille : ce sont des copies à restaurer, pas des choses
+   supprimées. Le pli se rouvre comme on l'a laissé. */
+function renderCopies() {
+  var z = $('#s-copies-liste'); if (!z) return;
+  Store.keys().then(function (ks) {
+    var snaps = ks.filter(function (k) { return k.indexOf('bordcub.snap.') === 0; }).sort().reverse();
+    $('#s-copies-titre').textContent = 'Copies automatiques' + (snaps.length ? ' (' + snaps.length + ')' : '');
+    var h = '<p class="muted" style="font-size:12px;margin:2px 0 8px">Sylve en garde une toutes les ' +
+      'deux semaines, ici, sur ce téléphone : les ' + B.MAX_INSTANTANES + ' dernières.</p>';
+    h += snaps.length ? snaps.map(function (k) {
+      var d = k.slice('bordcub.snap.'.length).split('-');
+      return '<div class="liste-item"><span class="pastille" style="background:var(--plaq)"></span>' +
+        '<div class="li-c"><b>' + d[2] + '/' + d[1] + '/' + d[0] + '</b>' +
+        '<small>copie complète de ce jour-là</small></div>' +
+        '<button class="btn-min" data-instantane="' + esc(k) + '">Restaurer</button></div>';
+    }).join('') : '<p class="muted" style="font-size:12.5px;margin:0">Aucune copie pour l’instant.</p>';
+    h += '<p class="muted" style="font-size:12px;margin:12px 0 0" id="s-place"></p>';
+    z.innerHTML = h;
+    Store.place().then(function (p) {
+      var el = $('#s-place'); if (!el) return;
+      el.textContent = 'Stockage : ' + Store.mode() +
+        (p ? ' · ' + B.octets(p.utilise) + ' occupés' : '');
+    });
+  });
+}
+
+/* ☰ ▸ Corbeille (lot f) : un écran à elle. Même contenu qu'avant. */
 function renderRecup() {
   var z = $('#s-recup'); if (!z) return;
-  z.innerHTML = '<p class="muted" style="font-size:12px;margin:12px 0 6px">Chargement…</p>';
-  Promise.all([corbeille(), Store.keys()]).then(function (r) {
-    var pou = r[0];
-    var snaps = r[1].filter(function (k) { return k.indexOf('bordcub.snap.') === 0; }).sort().reverse();
+  corbeille().then(function (pou) {
     var COUL = { bordereau: '#7A8471', chantier: '#2E4A3C', depense: '#8A5A2B', pile: '#5B3A1E',
       charge: '#B98A00', produit: '#C4611B', fournisseur: '#7A8471', commande: '#2E7D46', sortie: '#8A5A2B', note: '#1F5FA9' };
-    var h = '<p class="muted" style="font-size:12px;margin:12px 0 6px">Ce que vous supprimez arrive ici. ' +
+    var h = '<p class="muted" style="font-size:12px;margin:0 0 6px">Ce que vous supprimez arrive ici. ' +
       'Vous pouvez le restaurer pendant ' + B.JOURS_POUBELLE + ' jours ; ensuite il est effacé automatiquement.</p>';
     h += pou.length ? pou.map(function (p) {
       var d = CORBEILLE[p.type] || {};
@@ -572,23 +614,7 @@ function renderRecup() {
         '<button class="btn-min" data-repecher="' + esc(p.cle) + '">Récupérer</button>' +
         '<button class="btn-min" data-jeterdef="' + esc(p.cle) + '">Supprimer</button></div></div>';
     }).join('') : '<p class="muted" style="font-size:12.5px;margin:0 0 6px">Corbeille vide.</p>';
-
-    h += '<p class="muted" style="font-size:12px;margin:14px 0 6px">Copies automatiques quotidiennes</p>';
-    h += snaps.length ? snaps.map(function (k) {
-      var d = k.slice('bordcub.snap.'.length).split('-');
-      return '<div class="liste-item"><span class="pastille" style="background:#2E4A3C"></span>' +
-        '<div class="li-c"><b>' + d[2] + '/' + d[1] + '/' + d[0] + '</b>' +
-        '<small>copie complète de la journée</small></div>' +
-        '<button class="btn-min" data-instantane="' + esc(k) + '">Restaurer</button></div>';
-    }).join('') : '<p class="muted" style="font-size:12.5px;margin:0">Aucune copie pour l’instant.</p>';
-
-    h += '<p class="muted" style="font-size:12px;margin:12px 0 0" id="s-place"></p>';
     z.innerHTML = h;
-    Store.place().then(function (p) {
-      var el = $('#s-place'); if (!el) return;
-      el.textContent = 'Stockage : ' + Store.mode() +
-        (p ? ' · ' + B.octets(p.utilise) + ' occupés' : '');
-    });
   });
 }
 
@@ -675,7 +701,7 @@ var SEC_DE_MODULE = {
   finances: 'fin', stock: 'stock', vehicule: 'vehicule', achats: 'fin'
 };
 var RACCOURCIS_REGLAGES = {
-  maj: ['general', 'maj'], sauvegarde: ['general', 'sauvegarde'],
+  maj: ['general', 'maj'], marque: ['ent', 'marque'],
   stock: ['ent', 'stock'], listes: ['ent', 'listes'], fin: ['ent', 'fin'],
   journee: ['ent', 'journee'], vehicule: ['ent', 'vehicule'],
   alertes: ['ent', 'alertes']
@@ -702,6 +728,9 @@ function versZoneReglages(sous) {
   if (t && t.scrollIntoView) t.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 function allerReglages(sec) {
+  /* Sauvegarde et Corbeille ont quitté les Réglages (lot f) : un ancien
+     chemin vers elles mène à leur écran. */
+  if (sec === 'sauvegarde' || sec === 'corbeille') { allerModule(sec); return; }
   var r = RACCOURCIS_REGLAGES[sec];
   var zone = null;
   if (r) { sec = r[0]; zone = r[1]; }
@@ -795,6 +824,11 @@ function brancherReglagesMarque() {
    plus, et la liste devient un journal qu'on ne lit pas.
    « vue » rend la ligne cliquable et mène à l'écran concerné. */
 var NOTES_MAJ = [
+  { v: '4.98', quoi: [
+    { t: 'Mes notes : les éléments faits se replient, un appui corrige un élément, une vieille note sur plusieurs lignes se découpe d’un bouton', vue: 'notes' },
+    { t: 'Sauvegarde et Corbeille ont leur écran dans le ☰ ; les copies automatiques se font toutes les deux semaines', vue: 'sauvegarde' },
+    { t: 'Réglages ▸ Financier reçoit les tranches de l’impôt et sa base ; le versement libératoire, qui n’existe pas à la MSA, est retiré', vue: 'reglages' }
+  ] },
   { v: '4.97', quoi: [
     { t: 'Stock : une carte par produit, avec ce qui est en stock, ce qui est réservé pour vos chantiers signés et ce qui reste disponible', vue: 'stock2' },
     { t: '« Compter le stock » : tapez ce que vous voyez, Sylve note l’écart comme une perte ou une récupération, sans réécrire l’historique', vue: 'stock2' },

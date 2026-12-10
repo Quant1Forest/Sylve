@@ -209,7 +209,12 @@ function reglesTaux() {
   var c = A.cfg || {};
   return { cot: FIN.nb(c.tauxCotisations), imp: FIN.nb(c.tauxImpot),
     base: c.baseCotisations === 'brut' ? 'brut' : 'abattu',
-    ab: FIN.arr((c.abattementVente != null ? FIN.nb(c.abattementVente) : 0.71) * 100, 4) };
+    ab: FIN.arr((c.abattementVente != null ? FIN.nb(c.abattementVente) : 0.71) * 100, 4),
+    /* Les tranches de l'impôt (lot f) : la capacité n'a pas de valeur par
+       défaut, les deux taux celles d'impotEstime(). */
+    cap: c.impotCapacite != null && c.impotCapacite !== '' ? FIN.nb(c.impotCapacite) : null,
+    t1: c.impotTaux1 != null ? FIN.nb(c.impotTaux1) : 11,
+    t2: c.impotTaux2 != null ? FIN.nb(c.impotTaux2) : 30 };
 }
 function etatEssai(e) {
   var r = reglesTaux(), s = { regle: r };
@@ -224,20 +229,26 @@ function ecartsEssai(e, cles) {
 function poserEssai(valeurs, cles) {
   var e = {};
   cles.forEach(function (k) {
-    e[k] = k === 'base' ? (valeurs.base === 'brut' ? 'brut' : 'abattu') : FIN.nb(valeurs[k]);
+    if (k === 'base') e[k] = valeurs.base === 'brut' ? 'brut' : 'abattu';
+    /* Une capacité effacée, c'est « pas de capacité » : l'impôt ne s'estime
+       plus, comme dans les réglages. */
+    else if (k === 'cap') e[k] = String(valeurs.cap == null ? '' : valeurs.cap).trim() === '' ? null : FIN.nb(valeurs.cap);
+    else e[k] = FIN.nb(valeurs[k]);
   });
   return ecartsEssai(e, cles).length ? e : null;
 }
-var NOMS_ESSAI = { cot: 'Cotisations', imp: 'Impôt', base: 'Appliqués sur', ab: 'Abattement vente' };
+var NOMS_ESSAI = { cot: 'Cotisations', imp: 'Impôt', base: 'Appliqués sur', ab: 'Abattement vente',
+  cap: 'Reste dans la tranche', t1: 'Taux de la tranche', t2: 'Taux au-delà' };
 function motTauxSim(v) { return v ? String(v).replace('.', ',') + ' %' : 'aucun taux'; }
 function motBaseSim(b) { return b === 'brut' ? 'le chiffre d’affaires brut' : 'le montant après abattement'; }
+function motCapacite(v) { return v == null ? 'à renseigner' : eur(v); }
 /* « attr » nomme les lignes de chaque écran : data-simessai (Année),
    data-declessai (Déclarations), data-hypessai (Rentabilité). */
 function htmlEssais(e, cles, attr) {
   var s = etatEssai(e), ecarts = ecartsEssai(e, cles);
   if (!ecarts.length) return '';
   return '<div class="sim-essais">' + ecarts.map(function (k) {
-    var mot = k === 'base' ? motBaseSim : motTauxSim;
+    var mot = k === 'base' ? motBaseSim : k === 'cap' ? motCapacite : motTauxSim;
     return '<div class="sim-essai" ' + attr + '="' + k + '"><span><small>' + NOMS_ESSAI[k] + '</small>' +
       '<b>Essai : ' + esc(mot(s[k])) + '</b> · vos réglages : ' + esc(mot(s.regle[k])) + '</span></div>';
   }).join('') +
@@ -270,10 +281,11 @@ function htmlEssaisSimulation() {
   return h ? h.replace('<div class="sim-essais">', '<div class="sim-essais" id="sim-essais">') : '';
 }
 
-/* Les cases de cotisations de Déclarations (lot e) : le taux et sa base. */
-var CLES_DECL = ['cot', 'base'];
-function essayerDeclaration(cot, base) {
-  A.essaiDecl = poserEssai({ cot: cot, base: base }, CLES_DECL);
+/* Les cases de Déclarations : le taux de cotisations et sa base (lot e),
+   les tranches de l'impôt (lot f, qui les a rangées dans Réglages). */
+var CLES_DECL = ['cot', 'base', 'cap', 't1', 't2'];
+function essayerDeclaration(valeurs) {
+  A.essaiDecl = poserEssai(valeurs, CLES_DECL);
   renderAnalyses();
 }
 function htmlSimulation(sim) {
@@ -379,21 +391,19 @@ function htmlDeclarations() {
      retenue, c'est lui faire lire un nombre dont il ignore l'assiette. */
   var brut = ess.base === 'brut';
   var baseCot = brut ? caAn.total : caAn.totalApres;
-  var imp = FIN.impotEstime(caAn.totalApres, A.cfg);
+  /* Les tranches aussi sont un essai (lot f) : elles se règlent dans
+     Réglages ▸ Financier. Le versement libératoire est parti le 10/12 (il
+     n'existe pas à la MSA) : l'impôt s'estime toujours au barème. */
+  var imp = FIN.impotEstime(caAn.totalApres,
+    { impotCapacite: ess.cap, impotTaux1: ess.t1, impotTaux2: ess.t2 });
   var cot = FIN.arr(baseCot * tCot / 100, 2);
   var virg = function (x) { return esc(String(x).replace('.', ',')); };
-  var vlCoche = A.cfg.vlDepuis != null && A.cfg.vlDepuis !== '';
-  var vlTaux = FIN.versementLiberatoire(caAn, A.cfg);
-  var vl = FIN.vlApplicable(A.cfg, an) ? vlTaux : null;
-  var impTotal = vl ? vl.total : imp.total;
+  var impTotal = imp.total;
   h += '<div class="carte"><h2>Cotisations et impôt — année ' + an + '</h2>' +
     '<p class="muted" style="font-size:12px;margin:0 0 10px">' +
-    (vl
-      ? 'Une estimation avec vos taux. En ' + an + ', l’impôt passe au versement libératoire : un ' +
-        'pourcentage du chiffre d’affaires brut (' + eur(caAn.total) + '), sans abattement ni tranche.'
-      : 'Une estimation avec vos taux, sur la base après abattement (' + eur(caAn.totalApres) + '). ' +
-        'Si d’autres revenus du foyer consomment déjà la tranche à 0 %, cette base entre directement ' +
-        'dans celle à ' + virg(imp.t1) + ' %.') +
+    'Une estimation avec vos taux, sur la base après abattement (' + eur(caAn.totalApres) + '). ' +
+    'Si d’autres revenus du foyer consomment déjà la tranche à 0 %, cette base entre directement ' +
+    'dans celle à ' + virg(imp.t1) + ' %.' +
     ' Rien d’officiel : ni la MSA, ni les impôts, ni un comptable.</p>' +
     '<div class="grille g2">' +
     '<div class="champ"><label class="eyebrow" for="decl-cot">Cotisations (%)</label>' +
@@ -404,8 +414,6 @@ function htmlDeclarations() {
     '<option value="abattu"' + (brut ? '' : ' selected') + '>montant après abattement</option>' +
     '<option value="brut"' + (brut ? ' selected' : '') + '>chiffre d’affaires brut</option>' +
     '</select></div>' +
-    /* Les champs du barème restent là même au versement libératoire : ils
-       servent aux années d'avant, qu'on relit en changeant d'année. */
     '<div class="champ"><label class="eyebrow" for="decl-cap">Reste dans la tranche (€)</label>' +
     '<input type="text" id="decl-cap" inputmode="decimal" placeholder="à renseigner" value="' +
     (imp.capacite != null ? imp.capacite : '') + '"></div>' +
@@ -415,33 +423,19 @@ function htmlDeclarations() {
     '<input type="text" id="decl-t2" inputmode="decimal" value="' + virg(imp.t2) + '"></div>' +
     '</div>' +
     htmlEssais(A.essaiDecl, CLES_DECL, 'data-declessai') +
-    '<label class="ligne-check" style="display:flex;align-items:center;gap:8px;font-size:13.5px;' +
-    'margin:4px 0 8px"><input type="checkbox" id="decl-vl"' + (vlCoche ? ' checked' : '') + '> ' +
-    'Versement libératoire</label>' +
-    (vlCoche ? '<div class="grille g3">' +
-      '<div class="champ"><label class="eyebrow" for="decl-vl-an">À partir de</label>' +
-      '<input type="text" id="decl-vl-an" inputmode="numeric" value="' + esc(String(A.cfg.vlDepuis)) + '"></div>' +
-      '<div class="champ"><label class="eyebrow" for="decl-vl-tp">Prestations (%)</label>' +
-      '<input type="text" id="decl-vl-tp" inputmode="decimal" value="' + virg(vlTaux.tauxPresta) + '"></div>' +
-      '<div class="champ"><label class="eyebrow" for="decl-vl-tv">Ventes (%)</label>' +
-      '<input type="text" id="decl-vl-tv" inputmode="decimal" value="' + virg(vlTaux.tauxVente) + '"></div>' +
-      '</div>' : '') +
     '<div class="kpi" style="margin-top:4px">' +
     '<div class="carte2"><b class="num">' + (tCot ? eur(cot) : '—') + '</b><small>cotisations sur ' +
     eur(baseCot) + '</small></div>' +
     '<div class="carte2" id="decl-impot"><b class="num">' + (impTotal != null ? eur(impTotal) : '—') +
-    '</b><small>' + (vl ? 'versement libératoire' : 'impôt estimé') + '</small></div>' +
+    '</b><small>impôt estimé</small></div>' +
     '<div class="carte2"><b class="num">' + eur(FIN.arr((tCot ? cot : 0) + (impTotal || 0), 2)) +
     '</b><small>ensemble</small></div></div>' +
-    (vl
-      ? '<p class="muted" style="font-size:11.5px;margin:9px 0 0">Dont ' + eur(vl.prestation) +
-        ' sur les prestations à ' + virg(vl.tauxPresta) + ' % et ' + eur(vl.vente) +
-        ' sur les ventes à ' + virg(vl.tauxVente) + ' %.</p>'
-      : imp.total == null
-        ? '<p class="muted" style="font-size:11.5px;margin:9px 0 0">Indiquez ce qu’il reste dans la ' +
-          'tranche à ' + virg(imp.t1) + ' % : sans ce nombre, l’impôt ne s’estime pas.</p>'
-        : imp.base2 ? '<p class="muted" style="font-size:11.5px;margin:9px 0 0">Dont ' + eur(imp.base1) +
-          ' à ' + virg(imp.t1) + ' % et ' + eur(imp.base2) + ' à ' + virg(imp.t2) + ' %.</p>' : '') +
+    (imp.total == null
+      ? '<p class="muted" style="font-size:11.5px;margin:9px 0 0">Indiquez ce qu’il reste dans la ' +
+        'tranche à ' + virg(imp.t1) + ' % dans <button type="button" class="lien-regl" data-versregl="fin">' +
+        'Réglages ▸ Financier</button> : sans ce nombre, l’impôt ne s’estime pas.</p>'
+      : imp.base2 ? '<p class="muted" style="font-size:11.5px;margin:9px 0 0">Dont ' + eur(imp.base1) +
+        ' à ' + virg(imp.t1) + ' % et ' + eur(imp.base2) + ' à ' + virg(imp.t2) + ' %.</p>' : '') +
     '</div>';
 
   /* Le suivi. « Payé » était faux pour la TVA : il ne la paie pas, il la

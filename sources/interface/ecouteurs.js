@@ -56,6 +56,7 @@ function aller(v) {
   /* Un essai de taux dure le temps de son écran (lots d2 et e). */
   if (v !== 'analyses') { A.essaiSim = null; A.essaiDecl = null; }
   if (v !== 'revient') A.essaiHyp = null;
+  if (A.vue === 'notes' && v !== 'notes') finirCorrectionNote(true);
   A.vue = v;
   $$('.onglets button').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.vue === v)); });
   amenerPastilleEnVue();
@@ -88,6 +89,8 @@ function aller(v) {
   if (v === 'echeancesv') renderEcheancesV();
   if (v === 'coutsv') renderCoutsV();
   if (v === 'notes') renderNotes();
+  if (v === 'sauvegarde') { $('#s-copies').open = !!A.copiesOuvertes; renderSauvegarde(); }
+  if (v === 'corbeille') renderRecup();
   if (v !== 'calendrier') fermerBulleJour();
   if (v !== 'accueil') oterBulleAuj();
   majCadre();
@@ -252,8 +255,7 @@ function brancher() {
     }
   });
   $('#s-recup').addEventListener('click', function (e) {
-    var rp = e.target.closest('[data-repecher]'), ins = e.target.closest('[data-instantane]'),
-      jd = e.target.closest('[data-jeterdef]');
+    var rp = e.target.closest('[data-repecher]'), jd = e.target.closest('[data-jeterdef]');
     if (jd) {
       corbeille().then(function (l) {
         var it = l.filter(function (x) { return x.cle === jd.dataset.jeterdef; })[0];
@@ -261,7 +263,7 @@ function brancher() {
         var d = CORBEILLE[it.type] || {};
         if (!confirm('Supprimer définitivement « ' + (it.nom || d.nom || 'cet élément') +
           ' » ?\n\nCette fois c’est sans retour : rien ne permettra de le récupérer.')) return;
-        Store.del(it.cle).then(function () { renderRecup(); toast('Supprimé définitivement.'); });
+        Store.del(it.cle).then(function () { renderRecup(); renderSauvegarde(); toast('Supprimé définitivement.'); });
       });
       return;
     }
@@ -270,16 +272,19 @@ function brancher() {
         var it = l.filter(function (x) { return x.cle === rp.dataset.repecher; })[0];
         if (!it) { renderRecup(); return; }
         var suite = it.type === 'bordereau' ? repecher(it.cle) : repecherObjet(it);
-        return suite.then(renderRecup);
+        return suite.then(renderRecup).then(renderSauvegarde);
       });
-      return;
-    }
-    if (ins) {
-      if (!confirm('Restaurer la copie du ' + ins.dataset.instantane.slice(-10) +
-        ' ?\n\nLes bordereaux qu’elle contient seront ajoutés à côté des vôtres, rien ne sera écrasé.')) return;
-      lire(ins.dataset.instantane, null).then(function (o) { return integrer(o, 'copie du jour'); });
     }
   });
+  /* Les copies automatiques, dans l'écran Sauvegarde depuis le lot f. */
+  $('#s-copies-liste').addEventListener('click', function (e) {
+    var ins = e.target.closest('[data-instantane]'); if (!ins) return;
+    if (!confirm('Restaurer la copie du ' + ins.dataset.instantane.slice(-10) +
+      ' ?\n\nLes bordereaux qu’elle contient seront ajoutés à côté des vôtres, rien ne sera écrasé.')) return;
+    lire(ins.dataset.instantane, null).then(function (o) { return integrer(o, 'copie automatique'); });
+  });
+  /* Déplié, le pli des copies le reste tant que l'application est ouverte. */
+  $('#s-copies').addEventListener('toggle', function () { A.copiesOuvertes = this.open; });
   $('#e-xlsx').addEventListener('click', exportXlsx);
   $('#e-csv').addEventListener('click', exportCsv);
   $('#e-json').addEventListener('click', exportJson);
@@ -564,33 +569,14 @@ function brancher() {
     if (vm) ouvrirVersement(vm.dataset.versmod);
   });
   $('#ana-corps').addEventListener('change', function (e) {
-    if (e.target.closest('#decl-vl')) {
-      /* Cocher propose l'année prochaine : c'est pour l'an prochain qu'il
-         compte y passer. Décocher retire l'année, pas les taux. */
-      A.cfg.vlDepuis = e.target.checked ? new Date().getFullYear() + 1 : null;
-      sauverCfg(); renderAnalyses(); return;
-    }
-    if (e.target.closest('#decl-vl-an') || e.target.closest('#decl-vl-tp') ||
-      e.target.closest('#decl-vl-tv')) {
-      var depuis = Math.round(FIN.nb($('#decl-vl-an').value));
-      if (depuis > 1900) A.cfg.vlDepuis = depuis;
-      A.cfg.vlTauxPresta = $('#decl-vl-tp').value.trim() === '' ? null : FIN.nb($('#decl-vl-tp').value);
-      A.cfg.vlTauxVente = $('#decl-vl-tv').value.trim() === '' ? null : FIN.nb($('#decl-vl-tv').value);
-      sauverCfg(); renderAnalyses(); return;
-    }
-    /* Le taux de cotisations et sa base sont un essai (lot e, règle du
-       10/12) : ils ne se changent que dans Réglages ▸ Financier. */
-    if (e.target.closest('#decl-cot') || e.target.closest('#decl-base')) {
-      essayerDeclaration($('#decl-cot').value, $('#decl-base').value);
+    /* Cotisations, base et tranches sont un essai (lots e et f, règle du
+       10/12) : ils ne se changent que dans Réglages ▸ Financier. Le
+       versement libératoire est parti le 10/12 : il n'existe pas à la MSA. */
+    if (e.target.closest('#decl-cot') || e.target.closest('#decl-base') || e.target.closest('#decl-cap') ||
+      e.target.closest('#decl-t1') || e.target.closest('#decl-t2')) {
+      essayerDeclaration({ cot: $('#decl-cot').value, base: $('#decl-base').value,
+        cap: $('#decl-cap').value, t1: $('#decl-t1').value, t2: $('#decl-t2').value });
       return;
-    }
-    /* Les tranches de l'impôt n'existent qu'ici : elles s'écrivent ici,
-       sans réécrire le taux de cotisations. */
-    if (e.target.closest('#decl-cap') || e.target.closest('#decl-t1') || e.target.closest('#decl-t2')) {
-      A.cfg.impotCapacite = $('#decl-cap').value.trim() === '' ? null : FIN.nb($('#decl-cap').value);
-      A.cfg.impotTaux1 = $('#decl-t1').value.trim() === '' ? null : FIN.nb($('#decl-t1').value);
-      A.cfg.impotTaux2 = $('#decl-t2').value.trim() === '' ? null : FIN.nb($('#decl-t2').value);
-      sauverCfg(); renderAnalyses(); return;
     }
     if (!e.target.closest('#sim-cot') && !e.target.closest('#sim-imp') && !e.target.closest('#sim-base')) return;
     /* Un essai (lot d2) : rien n'est écrit dans les réglages. */
@@ -1051,12 +1037,7 @@ function brancher() {
   $('#b-xlsx').addEventListener('click', exportStockXlsx);
   $('#s-tout').addEventListener('click', sauvegarderTout);
   $('#s-restaurer').addEventListener('click', importJson);
-  $('#s-recuperer').addEventListener('click', function () {
-    var z = $('#s-recup');
-    z.hidden = !z.hidden;
-    this.textContent = z.hidden ? 'Corbeille…' : 'Masquer';
-    if (!z.hidden) renderRecup();
-  });
+  $('#s-vers-corbeille').addEventListener('click', function () { allerModule('corbeille'); });
   $('#i-coller').addEventListener('click', function () { if (!A.bord) nouveauBordereau(); ouvrirColler(); });
 
   /* --- réglages --- */

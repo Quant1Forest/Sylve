@@ -255,8 +255,22 @@
         <button class="btn-min" id="r-qual-add" style="margin-top:9px">Ajouter une qualité</button>
       </div>
       </div><!-- /mod-cubage -->
-      <p class="eyebrow reg-titre" data-sec="general" data-sous="marque" style="margin:4px 0 8px">Mon entreprise</p>
-      <div class="carte" data-sec="general" data-sous="marque" id="c-marque">
+      <!-- Lot f : la remise à zéro ne touche que le cubage, elle vit avec lui. -->
+      <div class="carte" data-sec="cubage" data-sous="reset" id="c-reset-cubage">
+        <h2>Remise à zéro</h2>
+        <p class="muted" style="font-size:12.5px;margin:0 0 11px">
+          Rétablit les essences, les qualités et les seuils de cubage tels qu'ils étaient
+          à l'installation. Vos bordereaux, vos chantiers, votre stock et vos autres
+          réglages ne sont pas touchés.
+        </p>
+        <div class="btn-rang">
+          <button class="btn danger btn-min" id="r-reset-cfg">Rétablir les listes de cubage</button>
+        </div>
+      </div>
+      <!-- Lot f : le nom et le logo de l'entreprise, en tête d'Entreprise (une
+           seule « Entreprise » dans les réglages). -->
+      <p class="eyebrow reg-titre" data-sec="ent" data-sous="marque" style="margin:4px 0 8px">Mon entreprise</p>
+      <div class="carte" data-sec="ent" data-sous="marque" id="c-marque">
         <div class="champ"><label class="eyebrow" for="r-ent-nom">Nom de l’entreprise</label>
           <input type="text" id="r-ent-nom" autocomplete="off" placeholder="Mon entreprise"></div>
         <div class="grille g2">
@@ -280,7 +294,7 @@
           reste légère. Elle apparaît sur cet écran d’entreprise et au démarrage.</p>
       </div>
 
-      <p class="eyebrow reg-titre" data-sec="general" data-sous="appli" style="margin:22px 0 8px">L’application</p>
+      <p class="eyebrow reg-titre" data-sec="general" data-sous="appli" style="margin:4px 0 8px">L’application</p>
       <div class="carte" data-sec="general" data-sous="appli" id="c-appli">
         <h2>Application</h2>
         <p class="muted" style="font-size:12.5px;margin:0 0 10px" id="r-appli-etat"></p>
@@ -309,7 +323,7 @@
         </label>
         <p class="muted" style="font-size:12px;margin:10px 0 0" id="r-version"></p>
       </div>
-      <p class="eyebrow reg-titre" data-sec="ent" data-sous="journee" style="margin:4px 0 8px">Ma journée de travail</p>
+      <p class="eyebrow reg-titre" data-sec="ent" data-sous="journee" style="margin:22px 0 8px">Ma journée de travail</p>
       <div class="carte" data-sec="ent" data-sous="journee" id="c-ch-regl">
         <div class="grille g2">
           <div class="champ"><label class="eyebrow" for="r-hj">Heures dans une journée</label>
@@ -394,6 +408,11 @@
               <option value="abattu">le montant après abattement</option>
               <option value="brut">le chiffre d’affaires brut</option>
             </select></div>
+          <div class="champ"><label class="eyebrow" for="r-baseimp">Impôt calculé sur</label>
+            <select id="r-baseimp">
+              <option value="abattu">le montant après abattement</option>
+              <option value="brut">le chiffre d’affaires brut</option>
+            </select></div>
           <div class="champ"><label class="eyebrow" for="r-abv">Abattement vente (%)</label>
             <input type="text" id="r-abv" inputmode="decimal" autocomplete="off"></div>
           <div class="champ"><label class="eyebrow" for="r-cfe">CFE annuelle (€)</label>
@@ -403,6 +422,22 @@
             <input type="text" id="r-cfeca" inputmode="decimal" autocomplete="off"
               placeholder="celui d'une année type"></div>
         </div>
+        <!-- Lot f : les tranches s'écrivaient dans Argent ▸ Année ▸ Déclarations,
+             faute d'autre place ; un taux ne s'écrit que dans Réglages. -->
+        <p class="eyebrow" style="margin:14px 0 6px">Tranches de l’impôt</p>
+        <div class="grille g3" id="r-tranches">
+          <div class="champ"><label class="eyebrow" for="r-cap">Reste dans la tranche (€)</label>
+            <input type="text" id="r-cap" inputmode="decimal" autocomplete="off"
+              placeholder="à renseigner"></div>
+          <div class="champ"><label class="eyebrow" for="r-t1">Taux de la tranche (%)</label>
+            <input type="text" id="r-t1" inputmode="decimal" autocomplete="off"></div>
+          <div class="champ"><label class="eyebrow" for="r-t2">Taux au-delà (%)</label>
+            <input type="text" id="r-t2" inputmode="decimal" autocomplete="off"></div>
+        </div>
+        <p class="muted" style="font-size:12px;margin:4px 0 0">
+          Pour l’impôt estimé de Déclarations : la base après abattement entre dans la
+          tranche, dont il reste ce montant, puis passe au taux d’au-delà.
+        </p>
         <p class="muted" style="font-size:12px;margin:9px 0 0">
           Servent au prix de revient et à l'estimation des prélèvements. Ce sont vos taux :
           Sylve n'en connaît aucun.
@@ -460,34 +495,6 @@
           pas le stock.
         </p>
       </div>
-      <p class="eyebrow reg-titre" data-sec="general" data-sous="sauvegarde" style="margin:22px 0 8px">Sauvegarde</p>
-      <div class="carte" data-sec="general" id="c-sauvegarde">
-        <div class="carte-titre"><h2>Sauvegarde générale</h2>
-          <button class="btn primaire btn-min" id="s-tout">Tout sauvegarder</button></div>
-        <p class="muted" style="font-size:12.5px;margin:0 0 10px" id="s-etat"></p>
-        <div class="btn-rang">
-          <button class="btn" id="s-restaurer">Restaurer un fichier</button>
-          <button class="btn" id="s-recuperer">Corbeille…</button>
-        </div>
-        <div id="s-recup" hidden></div>
-        <p class="muted" style="font-size:12px;margin:11px 0 0">
-          Une seule sauvegarde pour toute l'application — chantiers, journées, stock,
-          finances, bordereaux et réglages dans un même fichier. C'est aussi par là qu'on
-          restaure une sauvegarde reçue d'ailleurs.
-        </p>
-      </div>
-      <div class="carte" data-sec="general">
-        <h2>Remise à zéro</h2>
-        <p class="muted" style="font-size:12.5px;margin:0 0 11px">
-          Rétablit les essences, les qualités et les seuils de cubage tels qu'ils étaient
-          à l'installation. Vos bordereaux, vos chantiers, votre stock et vos autres
-          réglages ne sont pas touchés.
-        </p>
-        <div class="btn-rang">
-          <button class="btn danger btn-min" id="r-reset-cfg">Rétablir les listes de cubage</button>
-        </div>
-      </div>
-
       <p class="eyebrow reg-titre" data-sec="general" data-sous="maj" style="margin:22px 0 8px">Ce qui a changé</p>
       <div class="carte" data-sec="general" data-sous="maj" id="c-notes-maj"></div>
       </div><!-- /regl-corps -->
@@ -510,6 +517,45 @@
     <section class="vue" id="vue-notes" role="tabpanel">
       <div class="aj">
         <section class="aj-bloc" id="aj-notes"></section>
+      </div>
+    </section>
+
+    <!-- Sauvegarde (lot f) : un écran à elle, sorti des Réglages (une seule
+         porte). On y arrive par le ☰ et par « Sauvegarde à faire »
+         d'Aujourd'hui ; le retour ramène d'où l'on vient. -->
+    <section class="vue" id="vue-sauvegarde" role="tabpanel">
+      <div class="carte" id="c-sauvegarde">
+        <p class="sv-etat" id="s-etat"></p>
+        <button class="btn primaire sv-large" id="s-tout"></button>
+        <p class="muted" style="font-size:12px;margin:8px 0 0">Le téléphone vous propose où
+          l’envoyer : Drive, mail, ordinateur. Le rappel revient dans Aujourd’hui un mois après.</p>
+      </div>
+      <div class="sv-zone">
+        <button type="button" id="s-restaurer"><span class="sv-ic" data-pic="importer"></span>
+          <span class="sv-txt"><b>Restaurer un fichier</b>
+          <small>Sylve vous demande à chaque fois : fusionner ou remplacer</small></span>
+          <span class="sv-ch" data-pic="chevron"></span></button>
+        <button type="button" id="s-vers-corbeille"><span class="sv-ic" data-pic="corbeille"></span>
+          <span class="sv-txt"><b>Corbeille</b><small id="s-corb-compte"></small></span>
+          <span class="sv-ch" data-pic="chevron"></span></button>
+      </div>
+      <!-- Les copies automatiques étaient rangées dans la corbeille ; ce sont
+           des copies à restaurer, pas des choses supprimées. -->
+      <details class="sv-pli" id="s-copies">
+        <summary><span id="s-copies-titre">Copies automatiques</span><span class="sv-ch" data-pic="chevron"></span></summary>
+        <div id="s-copies-liste"></div>
+      </details>
+      <p class="muted" style="font-size:12px;margin:12px 2px 0">
+        Une seule sauvegarde pour toute l'application — chantiers, journées, stock,
+        finances, bordereaux et réglages dans un même fichier. C'est aussi par là qu'on
+        restaure une sauvegarde reçue d'ailleurs.
+      </p>
+    </section>
+
+    <!-- Corbeille (lot f) : un écran à elle, par le ☰ et par la Sauvegarde. -->
+    <section class="vue" id="vue-corbeille" role="tabpanel">
+      <div class="carte">
+        <div id="s-recup"></div>
       </div>
     </section>
 

@@ -348,8 +348,8 @@ tour 2 de l'étape 5b pour le contenu du +.
   ouvre les formulaires existants ; le ☰ ouvre Stock, Achats, Véhicule,
   Rendements (chiffre de situation de `situationModule()`, le même calcul que
   les tuiles de Mon entreprise), Cubage, Bois, Réglages, Sauvegarde et
-  Corbeille (ces deux-là ouvrent la carte Sauvegarde des Réglages jusqu'au
-  lot f).
+  Corbeille (ces deux-là ouvraient la carte Sauvegarde des Réglages jusqu'au
+  lot f ; ce sont depuis deux écrans à eux, voir plus bas).
 - **Les onglets du bas sont devenus des pastilles en haut** : même élément
   `#onglets`, mêmes `data-vue`, noms, ordre, arrivée et dessins.
 - **`majCadre()`, appelé à la fin de `aller()`**, tient bandeau, barre, flèche,
@@ -439,3 +439,24 @@ l'Agenda (lot r1)*.
 - **Mes notes** ont leur écran, ☰ ▸ Mes notes (module `notes`, vue
   `vue-notes`, une seule vue donc aucune pastille) ; la zone garde son
   identifiant `#aj-notes`. Retour « ← ☰ » comme les autres écrans du menu.
+
+### Mes notes, Sauvegarde et Corbeille (lot f, 4.98.0)
+
+- **Mes notes** : les éléments cochés se replient sous « N faits »
+  (`details.note-faits`, ouvert gardé dans `A.notesFaits`) ; l'ordre reste
+  celui de la base, si bien qu'un élément décoché reprend sa place. Un appui
+  sur un élément le corrige sur place (`#nt-edit`, `A.noteEdit`) : Entrée ou
+  la sortie du champ enregistre, Échap annule, vide garde l'ancien texte ;
+  tout autre geste, et quitter l'écran (`aller()`), enregistre d'abord.
+  Taper ne redessine rien. Un élément de plusieurs lignes se corrige dans une
+  zone de texte et propose « N lignes : en faire N éléments », qui le
+  découpe à sa place.
+- **Sauvegarde** (module `sauvegarde`, vue `vue-sauvegarde`) : état (en
+  rouge au-delà de 30 jours), « Tout sauvegarder » en gros, Restaurer un
+  fichier, une ligne Corbeille qui compte, puis le pli « Copies
+  automatiques (N) ». Les copies se font toutes les deux semaines
+  (`B.copieDue`, `JOURS_ENTRE_COPIES`), les 7 dernières gardées.
+- **Corbeille** (module `corbeille`, vue `vue-corbeille`) : la liste seule.
+  `allerReglages('sauvegarde' | 'corbeille')` mène à ces écrans.
+- **Réglages** : Mon entreprise en tête d'Entreprise, la remise à zéro dans
+  Cubage ; Général garde L'application et Ce qui a changé.

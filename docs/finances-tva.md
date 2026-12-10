@@ -149,7 +149,13 @@ D'où une **quatrième pastille dans Analyses**, et non un module.
   pas, et l'écran dit ce qui manque. Voir *Aucun chiffre à lui*.
 - **Le remboursement vit sur le versement d'origine**, pas sur une ligne à
   part : le net doit se lire sans perdre l'histoire.
-- **Le versement libératoire** (4.83) : une case, **l'année à partir de
+- **Le versement libératoire — retiré le 10/12 (lot f, 4.98.0).** Il a
+  appelé : l'option n'existe qu'au régime de l'URSSAF, pas à la MSA. La case,
+  l'année, les deux taux, la phrase de Déclarations et `vlApplicable` /
+  `versementLiberatoire` sont partis. Les valeurs `vlDepuis`, `vlTauxPresta`,
+  `vlTauxVente` restent dans la configuration et les sauvegardes, **sans être
+  lues** : rien de ce qu'il a saisi ne disparaît. Ce qui suit est l'histoire.
+  Avant (4.83) : une case, **l'année à partir de
   laquelle** il s'applique, deux taux modifiables — 1 % sur les ventes, 1,7 %
   sur les prestations. `vlApplicable(cfg, annee)` et `versementLiberatoire(ca,
   cfg)`. Sur le **brut**, sans abattement ni tranche ; le débours reste dehors.
@@ -265,9 +271,9 @@ ne garde que ce qui diffère des réglages, `htmlEssais` écrit les lignes
 « Essai : … · vos réglages : … » et le lien vers Réglages ▸ Financier.
 
 - Année ▸ Vue d’ensemble : `A.essaiSim` (cotisations, impôt, base).
-- Année ▸ Déclarations : `A.essaiDecl` (taux et base des cotisations),
-  effacé en quittant l’onglet ou l’écran. Les tranches de l’impôt et le
-  versement libératoire s’y écrivent encore : ils n’ont pas d’autre place.
+- Année ▸ Déclarations : `A.essaiDecl` (taux et base des cotisations,
+  capacité et taux des tranches depuis le lot f : `cap`, `t1`, `t2`),
+  effacé en quittant l’onglet ou l’écran.
 - Stock ▸ Rentabilité ▸ Hypothèses : `A.essaiHyp` (abattement, cotisations,
   impôt), lu par `fiscStock()`, effacé en quittant Rentabilité. La CFE par
   unité, le bénéfice et la marge souhaités restent des réglages de l’écran.
@@ -278,6 +284,14 @@ Réglages ▸ Financier gagne « Cotisations appliquées sur » (`#r-base`,
 avant, une seule fonction relisait les cinq cases remplies au démarrage, et
 une case restée sur l’ancien taux réécrivait celui qu’une sauvegarde
 restaurée venait de poser.
+
+Lot f (4.98.0) : les tranches de l’impôt rejoignent Réglages ▸ Financier
+(`#r-cap`, `#r-t1`, `#r-t2`, « Tranches de l’impôt »), avec « Impôt calculé
+sur » (`#r-baseimp`, `baseImpot`, que le simulateur lisait déjà). Une capacité
+effacée vaut « pas de capacité » : l’impôt ne s’estime plus, Déclarations le
+dit et mène à Financier. Les objectifs du stock (CFE par unité, bénéfice et
+marge souhaités) restent écrits dans les Hypothèses : ce ne sont pas des
+taux, ils ne servent qu’au stock (sa réponse du 10/12).
 
 Plus tard, pas dans ce lot : quand il saisira ses cotisations réelles, Sylve
 calculera le taux et lui proposera de le changer — ce sera le seul autre
